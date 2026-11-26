@@ -65,7 +65,7 @@
   {
    "name": "T01.m rebuild is byte-identical (no duplicate records on re-run)",
    "ok": true,
-   "detail": "('6b3349adb8e3', '6b3349adb8e3')"
+   "detail": "('b0c36181e9c9', 'b0c36181e9c9')"
   },
   {
    "name": "T06.a Robertson 1929 rows kept unchanged (1998 rows, 38 plants); per-plant record = count of listed visitor taxa with unit; no score field",
@@ -150,6 +150,6 @@
   },
   "ontologyVersion": "0.2.0",
   "note": "Base snapshot: read-only. Personal edits live in the browser (IndexedDB) and in exported workspace files.",
-  "baseVersion": "base-09125577c414"
+  "baseVersion": "base-d36a18bea643"
  }
 }

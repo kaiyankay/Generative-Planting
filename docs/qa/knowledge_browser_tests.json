@@ -221,7 +221,7 @@
   {
    "name": "T02.7 IndexedDB round trip: reopened store rebuilds the same effective revision and counts",
    "ok": true,
-   "detail": "{\"entities\":768,\"plants\":152,\"seedSetPlusMine\":12,\"records\":1098,\"active\":1063,\"user\":15,\"userEntities\":4,\"excluded\":1,\"revised\":1,\"edges\":1777,\"events\":7,\"activeRevision\":\"base-09125577c414+7e:9f896dd5\"}"
+   "detail": "{\"entities\":768,\"plants\":152,\"seedSetPlusMine\":12,\"records\":1098,\"active\":1063,\"user\":15,\"userEntities\":4,\"excluded\":1,\"revised\":1,\"edges\":1777,\"events\":7,\"activeRevision\":\"base-d36a18bea643+7e:9f896dd5\"}"
   },
   {
    "name": "T02.8 export → import into an empty workspace restores Acer griseum, notes and revisions",
@@ -329,9 +329,9 @@
    "detail": ""
   }
  ],
- "url": "http://127.0.0.1:60714/Generative-Planting/knowledge/tests.html",
+ "url": "http://127.0.0.1:60867/Generative-Planting/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 8.1,
+ "wallSeconds": 9.0,
  "pythonParity": {
   "ok": true,
   "checked": {

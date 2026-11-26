@@ -127,7 +127,8 @@ class App {
     const lost = [...before.edges].filter(k => !S.edges.has(k)).length;
     if (this.layer === 'base') { this.layer = 'all'; this.syncLayer(); }
     this.refresh();
-    const delta = `${this.fresh.nodes.size ? '+' + [...this.fresh.nodes].filter(n => !before.nodes.has(n)).length + ' entities · ' : ''}+${this.fresh.edges.size} / −${lost} graph links`;
+    const addedEnt = [...S.entities.keys()].filter(k => !before.nodes.has(k)).length;
+    const delta = `${addedEnt ? '+' + addedEnt + (addedEnt === 1 ? ' entity · ' : ' entities · ') : ''}+${this.fresh.edges.size} / −${lost} graph links`;
     this.toast(`${msg || 'Saved'} · ${delta}`, e.type === 'undo' ? null : () => this.commit({ type: 'undo', target: e.id }, 'Undone'));
     setTimeout(() => { this.fresh = { nodes: new Set(), edges: new Set() }; }, 4000);
     if (!$('#changes').hidden) this.openChanges();

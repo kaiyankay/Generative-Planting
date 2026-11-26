@@ -219,4 +219,7 @@ dialog#add .ibody { max-height: calc(100vh - 170px); }
   .stage { margin: 0 8px 8px; }
   .inspector { top: auto; height: 62%; left: 6px; right: 6px; width: auto; bottom: 6px; }
   .legend { display: none; }
+  .mx tbody th { min-width: 118px; max-width: 132px; }
+  .mx td.cell { min-width: 132px; }
+  .vhead { flex-wrap: wrap; }
 }

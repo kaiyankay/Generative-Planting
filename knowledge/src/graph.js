@@ -57,7 +57,8 @@ export class GraphView {
 
   fit() {
     const b = this.bounds; if (!b) return;
-    const r = this.svg.getBoundingClientRect(); const W = r.width || 1000, H = r.height || 700;
+    const r = this.svg.getBoundingClientRect(); const insp = document.getElementById('inspector');
+    const W = (r.width || 1000) - (insp && !insp.hidden && r.width > 900 ? insp.offsetWidth + 20 : 0), H = r.height || 700;
     const pad = 70, top = 46;
     const k = Math.min(1.6, (W - 2 * pad) / Math.max(60, b.x1 - b.x0), (H - pad - top - 40) / Math.max(60, b.y1 - b.y0));
     this.t = { k, x: W / 2 - k * (b.x0 + b.x1) / 2, y: top + (H - top - 40) / 2 - k * (b.y0 + b.y1) / 2 }; this.applyT();
@@ -247,12 +248,12 @@ function force(nodes, links) {
     const alpha = 1 - it / 320;
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
       const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y; let d2 = dx * dx + dy * dy || 1;
-      const f = 9000 / d2 * alpha; const d = Math.sqrt(d2); dx /= d; dy /= d;
+      const f = 26000 / d2 * alpha; const d = Math.sqrt(d2); dx /= d; dy /= d;
       a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f;
     }
     for (const [i, j] of L) {
       const a = nodes[i], b = nodes[j]; const dx = b.x - a.x, dy = b.y - a.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const f = (d - 130) * 0.02 * alpha; a.x += dx / d * f; a.y += dy / d * f; b.x -= dx / d * f; b.y -= dy / d * f;
+      const f = (d - 170) * 0.02 * alpha; a.x += dx / d * f; a.y += dy / d * f; b.x -= dx / d * f; b.y -= dy / d * f;
     }
     for (const n of nodes) { n.x *= 0.995; n.y *= 0.995; }
   }

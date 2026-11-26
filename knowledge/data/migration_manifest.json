@@ -41,7 +41,7 @@
   },
   "sources": 55,
   "aiChecks": 534,
-  "baseVersion": "base-09125577c414"
+  "baseVersion": "base-d36a18bea643"
  },
  "excluded": [
   {
@@ -71,6 +71,24 @@
   {
    "what": "course slides (P56 table, P57/P58 lists)",
    "why": "copyright: not in the public seed. P57 lists are only used as a local, git-ignored import fixture"
+  }
+ ],
+ "aliases_not_used": [
+  {
+   "entity": "achillea-millefolium",
+   "name": "rhs"
+  },
+  {
+   "entity": "achillea-millefolium",
+   "name": "eflora"
+  },
+  {
+   "entity": "achillea-millefolium",
+   "name": "eflora_native_bc_taxon"
+  },
+  {
+   "entity": "achillea-millefolium",
+   "name": "eflora_varieties_recognised_in_bc"
   }
  ],
  "kg_edges_not_imported": {

@@ -72,7 +72,8 @@ export class Inspector {
     let b = '';
     if (!eff.active) b += `<div class="warnbox">${eff.why === 'revised' ? `Not in effect: your revision <a href="#" data-rec="${esc(eff.by)}">${esc(eff.by)}</a> replaces it. The original stays here unchanged.` : eff.why === 'excluded' ? `Excluded from your effective knowledge${eff.reason ? ': “' + esc(eff.reason) + '”' : ''}. This does not say the source is wrong; it only leaves it out of your current view and of retrieval.` : 'Not in effect: ' + esc(eff.why) + '. Kept as history.'}</div>`;
     if (r.revises) { const o = S.records.get(r.revises); b += `<div class="okbox">Your revision of <a href="#" data-rec="${esc(r.revises)}">${esc(r.revises)}</a>${r.why ? ' — ' + esc(r.why) : ''}. Original kept below.</div>`; if (o) b += `<div class="orig"><b>Original:</b> ${esc(kb.formatValue(o))}<br><span class="muted">${esc(o.statement)}</span><br><span class="faint">${esc(o.sourceRefs?.[0]?.sourceId || '')}</span></div>`; }
-    b += `<p style="font-weight:600;margin:4px 0 2px">${esc(kb.formatValue(r) || '—')}</p><p style="margin:2px 0 8px">${esc(r.statement)}</p>`;
+    const vtxt = kb.formatValue(r) || '—';
+    b += (vtxt.trim() === String(r.statement || '').trim() ? '' : `<p style="font-weight:600;margin:4px 0 2px">${esc(vtxt)}</p>`) + `<p style="margin:2px 0 8px">${esc(r.statement)}</p>`;
     if (r.quote) b += `<div class="quote">“${esc(r.quote)}”</div>`;
     b += `<dl class="kv">
       <dt>About</dt><dd>${r.subjects.length ? r.subjects.map(s => `<a href="#" data-ent="${esc(s)}">${esc(kb.label(s))}</a>`).join(', ') : '<span class="faint">no subject (general knowledge)</span>'}</dd>

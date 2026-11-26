@@ -1,6 +1,6 @@
 {
- "baseVersion": "base-09125577c414",
- "activeRevision": "base-09125577c414+8e:8568833b",
+ "baseVersion": "base-d36a18bea643",
+ "activeRevision": "base-d36a18bea643+8e:8568833b",
  "events": [
   {
    "id": "ev-fix-1",
@@ -52,7 +52,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:09"
+      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
      }
     ],
     "knowledgeKind": "preference",
@@ -1008,7 +1008,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:09"
+      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
      }
     ],
     "knowledgeKind": "project_requirement",
@@ -1047,7 +1047,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:09"
+      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
      }
     ],
     "knowledgeKind": "note",
@@ -1608,7 +1608,7 @@
   "revised": 1,
   "edges": 1777,
   "events": 8,
-  "activeRevision": "base-09125577c414+8e:8568833b"
+  "activeRevision": "base-d36a18bea643+8e:8568833b"
  },
  "activeIds": [
   "acer-palmatum:exposure:gpp01",

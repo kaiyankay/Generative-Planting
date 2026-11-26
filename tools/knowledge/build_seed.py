@@ -214,12 +214,21 @@ def main():
             records.append(claim_record(cl, fname))
     manifest["inputs"]["claims"] = claims_in
     # survey candidates as provisional taxa (names exactly as typed are aliases)
+    dropped_alias = []
+    def clean_names(eid, names):
+        # planting-db synonyms.json carries a few source keys among the names (e.g. "rhs", "eflora_native_bc_taxon" for Yarrow);
+        # they would make "rhs" resolve to a plant, so they are not used as aliases. The source file is not changed.
+        keep = []
+        for n in names:
+            if re.fullmatch(r"[a-z0-9]+(_[a-z0-9]+)*", n) and (n in sources or "_" in n): dropped_alias.append({"entity": eid, "name": n}); continue
+            keep.append(n)
+        return keep
     for e in syn["entries"]:
         if e["id"] in entities:
-            entities[e["id"]]["aliases"] = sorted(set(entities[e["id"]]["aliases"]) | set(e.get("names", [])) - {entities[e["id"]]["name"]})
+            entities[e["id"]]["aliases"] = sorted(set(entities[e["id"]]["aliases"]) | set(clean_names(e["id"], e.get("names", []))) - {entities[e["id"]]["name"]})
             continue
         add_entity({"id": e["id"], "type": "plant", "name": e.get("scientific") or e["names"][0], "scientificName": e.get("scientific"), "cultivar": None,
-                    "aliases": sorted(set(e.get("names", [])) - {e.get("scientific")}), "status": "candidate", "origin": "preset",
+                    "aliases": sorted(set(clean_names(e["id"], e.get("names", []))) - {e.get("scientific")}), "status": "candidate", "origin": "preset",
                     "layer": "survey candidate", "taxonReview": e.get("taxon_review"), "note": "named in the anonymous survey; not in the planting-db base; taxon review "
                     + (e.get("taxon_review") or "not recorded"), "legacyRef": f"planting-db@{PDB_SHA[:7]}:synonyms.json#{e['id']}"})
     # relations.json
@@ -247,6 +256,7 @@ def main():
                         "concepts": [], "sourceRefs": [{"sourceId": ce["source_id"], "sourceType": "practitioner", "locator": f"planting-db data/survey/candidate_evidence.json · {ce['id']}"}],
                         "origin": "preset", "knowledgeKind": ce["kind"], "evidenceStatus": ce["status"], "active": True, "confidence": None, "layer": "survey candidate",
                         "verificationScope": "statement", "legacyRef": f"planting-db@{PDB_SHA[:7]}:data/survey/candidate_evidence.json#{ce['id']}", "legacy": {"fields": rest}})
+    manifest["aliases_not_used"] = dropped_alias
     manifest["inputs"].update({"plants": len(plant_files), "relations": len(rel_j["relations"]), "outside_db": len(rel_j["outside_db"]),
                                "candidate_evidence": len(cand["entries"]), "ontology_nodes": len(ont["nodes"]), "sources": len(sources_j["sources"]),
                                "synonym_entries": len(syn["entries"])})
