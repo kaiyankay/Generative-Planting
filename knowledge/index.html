@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Planting — Knowledge</title>
+<meta name="description" content="Dynamic Knowledge Canvas: the Planting Intelligence knowledge base as Base + personal layer, with linked graph, matrix and table views and a query interface for future LLM use.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%236F8A4C%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="kbar">
+    <div class="brand">Generative Planting<small>Oudolf Garden Detroit · knowledge, phase 02A</small></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="../index.html">Design</a>
+      <a href="./" aria-current="page">Knowledge</a>
+    </nav>
+    <div class="spacer"></div>
+    <button class="counts" id="counts" title="What your knowledge changed (and undo)" aria-label="Changes to the base">…</button>
+  </header>
+
+  <div class="ktools">
+    <div class="search">
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.6"/></svg>
+      <input id="q" type="search" placeholder="Search plants, relationships or knowledge…" autocomplete="off" aria-label="Search">
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <div class="seg" role="group" aria-label="View" id="views">
+      <button data-v="graph" aria-pressed="true">Graph</button>
+      <button data-v="matrix" aria-pressed="false">Matrix</button>
+      <button data-v="table" aria-pressed="false">Table</button>
+    </div>
+    <div class="seg small" role="group" aria-label="Layer" id="layers" title="Base = the read-only preset snapshot · Base + mine = what is in effect now · Mine = only what you added or changed">
+      <button data-l="base" aria-pressed="false">Base</button>
+      <button data-l="all" aria-pressed="true">Base + mine</button>
+      <button data-l="mine" aria-pressed="false">Mine</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnRetrieval" title="Run the same query an LLM tool would run, and compare before / after your edits">Retrieval</button>
+    <button class="btn primary" id="btnAdd">+ Add knowledge</button>
+  </div>
+
+  <main class="stage" id="stage">
+    <section class="view on" id="graph" aria-label="Graph"></section>
+    <section class="view" id="matrix" aria-label="Matrix"></section>
+    <section class="view" id="table" aria-label="Table"></section>
+    <aside class="inspector" id="inspector" hidden aria-label="Inspector"></aside>
+  </main>
+</div>
+
+<aside class="drawer" id="changes" hidden aria-label="Your changes"></aside>
+<aside class="drawer" id="retrieval" hidden aria-label="Retrieval"></aside>
+<dialog id="add" aria-label="Add knowledge"></dialog>
+<div class="toast" id="toast" hidden></div>
+<div id="loading" class="empty" style="position:fixed;inset:0;background:var(--paper);z-index:100">Loading the knowledge base…</div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

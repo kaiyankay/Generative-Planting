@@ -1,0 +1,344 @@
+{
+ "total": 65,
+ "ok": 65,
+ "skipped": 0,
+ "results": [
+  {
+   "name": "T01.1 ten planting-db plants load with original ids",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T01.2 615 claims; 604 in effect, 11 retired kept as history",
+   "ok": true,
+   "detail": "615"
+  },
+  {
+   "name": "T01.3 every active claim→concept pair is a graph link (1147 pairs from planting-db kg.json, retired excluded)",
+   "ok": true,
+   "detail": "1147"
+  },
+  {
+   "name": "T01.4 anonymous survey candidate evidence is retrievable (bog / moss note)",
+   "ok": true,
+   "detail": "cand:survey-r01:d2,gaultheria-shallon:vancouver_context:eflora01"
+  },
+  {
+   "name": "T01.5 rule-derived edges (KG-R2 height bands) present with supporting claims",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.1 Acer griseum not in base → plan provisional entity",
+   "ok": true,
+   "detail": "new"
+  },
+  {
+   "name": "T02.2 ten seed plants + mine: 10 → 11; all plants 150 → 151",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.3 no attributes invented: zero records about Acer griseum; retrieval reports it as known-but-empty",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.4 same name, different spacing/case → exists (no duplicate)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.5 known alias (Kinnikinnick, kinnikinnik, 熊果) → existing entity",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.6 a cultivar of a known species is its own entity, not merged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T03.1 Yarrow detected as Achillea millefolium by exact alias; ambiguous words not linked",
+   "ok": true,
+   "detail": "[\"achillea-millefolium\"]"
+  },
+  {
+   "name": "T03.2 saved verbatim with scope, place and kind=preference; extraction marked not run",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T03.3 no trait invented: Yarrow water/drainage cell unchanged, no new concept links",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T03.4 the note is retrievable and flagged as preference, not a measured trait",
+   "ok": true,
+   "detail": "my-rec-fix-yarrow,achillea-millefolium:long_term_performance:usdaplants01,achillea-millefolium:maintenance_level:rhs01"
+  },
+  {
+   "name": "T03.5 graph shows the note as a record node on Yarrow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.1 Base unchanged after revision: the seed record is byte-identical and no seed object was written",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.2 effective view: original superseded (history), revision active with the original kept as previous value",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.3 Matrix cell shows the revision, not the original",
+   "ok": true,
+   "detail": "my-rev-fix-kinni,arctostaphylos-uva-ursi:resistances:rhs01,arctostaphylos-uva-ursi:resistances:mobot02,arctostaphylos-uva-ursi:resistances:osu01,arctostaphylos-uva-ursi:resistances:usdaplants01,arctostaphylos-uva-ursi:resistances:usdaplants02"
+  },
+  {
+   "name": "T04.4 retrieval: original gone, revision returned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.5 excluded record leaves cell, graph support and retrieval; still in history",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.6 undo + restore → base records in effect equal the Base exactly",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.7 matrix cell back to the original records",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.8 rule-derived edges follow their evidence: excluding all supporting height claims removes the KG-R2 links",
+   "ok": true,
+   "detail": "6 / 4"
+  },
+  {
+   "name": "T05.1 preview: Achillea matched, Yarrow → same entity, Acer griseum → existing (yours), Zizia matched, Eurybia new, “irrigation” ambiguous",
+   "ok": true,
+   "detail": "matched,matched,matched,matched,new (provisional),ambiguous"
+  },
+  {
+   "name": "T05.2 entities: +1 plant (Eurybia divaricata) + 1 list; no duplicates",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T05.3 only listed_in links are created (no co-occurs / companion / compatibility links)",
+   "ok": true,
+   "detail": "listed_in,listed_in,listed_in,listed_in"
+  },
+  {
+   "name": "T05.4 raw rows kept: dataset has 6 rows as typed; each listed record points at its row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T05.5 ambiguous row kept as a record without a subject (no edge, no guess)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T05.6 (private P57, local only) Yarrow is in both lists → two listed_in links to the existing achillea-millefolium, no new Yarrow entity",
+   "ok": true,
+   "detail": "my-list:p57a,my-list:p57b"
+  },
+  {
+   "name": "T06.1 Robertson 1929 rows kept as in the source (1998 of 15261), columns intact",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T06.2 values and unit header kept: Achillea 50 taxa under “visitor_taxa_listed (taxa)”; numeric columns detected; no score field",
+   "ok": true,
+   "detail": "{\"visitor_taxa_listed (taxa)\":50,\"rows_in_source\":50}"
+  },
+  {
+   "name": "T06.3 new fields are searchable and no planting rule or predicate was added",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T07.1 Metro Vancouver water rules retrievable; subjects are topics, not plants; place kept",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T07.2 no litres-saved claim: water records carry rules/periods only",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T07.3 unfamiliar knowledge (soil biology / budget) stored with project scope, no subject, searchable, no schema change",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T08.1 a role holds within one recipe: Echinacea ‘Fatal Attraction’ roles listed per recipe, each pointing at that recipe’s role entity",
+   "ok": true,
+   "detail": "role:mix.A-block:block,role:mix.A-block:block"
+  },
+  {
+   "name": "T08.2 ecological role is unknown (null) on every drawing role record",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T08.3 flowering months kept per source and place (not merged): Yarrow has ≥3 month records from different places",
+   "ok": true,
+   "detail": "place:vancouver,place:uk,place:st_louis,place:north_america"
+  },
+  {
+   "name": "T08.4 Detroit taxa have no invented phenology (gap stays a gap)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T09.1 same query, different revision: returned ids change as expected (revision in, excluded/superseded out)",
+   "ok": true,
+   "detail": "{\"b\":[\"arctostaphylos-uva-ursi:water_drainage:mobot01\",\"arctostaphylos-uva-ursi:water_drainage:usdaplants01\",\"arctostaphylos-uva-ursi:resistances:mobot01\",\"arctostaphylos-uva-ursi:resistances:rhs01\",\"arctostaphylos-uva-ursi:resistances:usdaplants01\",\"arctostaphylos-uva-ursi:water_drainage:rhs01\"],\"a\":[\"arctostaphylos-uva-ursi:water_drainage:mobot01\",\"arctostaphylos-uva-ursi:water_drainage:usdaplants01\",\"my-rev-fix-kinni\",\"arctostaphylos-uva-ursi:resistances:rhs01\",\"arctostaphylos-uva-ursi:water_"
+  },
+  {
+   "name": "T09.2 trace stores query, revision and the returned ids",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T09.3 results carry place match against the project (cross-region flagged, not hidden)",
+   "ok": true,
+   "detail": "different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|diffe"
+  },
+  {
+   "name": "T02.7 IndexedDB round trip: reopened store rebuilds the same effective revision and counts",
+   "ok": true,
+   "detail": "{\"entities\":768,\"plants\":152,\"seedSetPlusMine\":12,\"records\":1098,\"active\":1063,\"user\":15,\"userEntities\":4,\"excluded\":1,\"revised\":1,\"edges\":1777,\"events\":7,\"activeRevision\":\"base-09125577c414+7e:9f896dd5\"}"
+  },
+  {
+   "name": "T02.8 export → import into an empty workspace restores Acer griseum, notes and revisions",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T02.9 a non-workspace file is rejected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T11.1 instruction-like text is stored as data: exactly one record added, nothing deleted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T11.2 unknown event types are refused by the core",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T11.3 public seed has no e-mail address or API key pattern",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T12.1 resolveSpecies: Terra Cotta → its own cultivar entity, cultivarOf achillea-millefolium, spatial id sp.achillea-terracotta",
+   "ok": true,
+   "detail": "{\"query\":\"Achillea millefolium 'Terra Cotta'\",\"status\":\"exact\",\"entityId\":\"taxon:achillea-millefolium-terra-cotta\",\"candidates\":[],\"cultivarOf\":\"achillea-millefolium\",\"spatialIds\":[\"sp.achillea-terracotta\"],\"note\":\"cultivars and placeholders are never merged with a species; cultivarOf is an identity link only\"}"
+  },
+  {
+   "name": "T12.2 resolveSpecies: Cornus sericea → planting-db cornus-sericea with both spatial ids",
+   "ok": true,
+   "detail": "{\"query\":\"Cornus sericea\",\"status\":\"exact\",\"entityId\":\"cornus-sericea\",\"candidates\":[],\"cultivarOf\":null,\"spatialIds\":[\"sp.cornus-sericea\",\"sp.m-cornus-sericea\"],\"note\":\"cultivars and placeholders are never merged with a species; cultivarOf is an identity link only\"}"
+  },
+  {
+   "name": "T12.3 placeholder legend names stay unresolved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T04.9 after all edits in several KB instances the whole seed is unchanged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.0 UI loads the Base: counts pill shows 1,050 records in effect and “base only”",
+   "ok": true,
+   "detail": "1,050 records in effect · 150 plantsbase only"
+  },
+  {
+   "name": "T10.1 Graph: clicking a plant node opens the shared inspector on that entity",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.2 Graph: clicking a relation line shows its supporting records",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.3 Matrix: clicking a cell opens the inspector with that cell’s records",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.4 Table: clicking a row opens the inspector on that record",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.5 Revise in the inspector → table shows “your revision”; original row shown as revised (history filter)",
+   "ok": true,
+   "detail": "1,050 records in effect · 150 plantsmine +0 ~1 −0"
+  },
+  {
+   "name": "T10.6 Matrix updates from the same state: cell marked as yours and shows the revised value",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.7 Graph updates: the revised claim’s link is drawn as your knowledge",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.8 Add knowledge → note appears as a record node in the graph and in the inspector",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "T10.9 after reload the revision and the note are still in effect (IndexedDB)",
+   "ok": true,
+   "detail": "1,051 records in effect · 150 plantsmine +1 ~1 −0"
+  },
+  {
+   "name": "T10.10 undo both changes in the drawer → counts back to “base only” and the matrix cell shows the original",
+   "ok": true,
+   "detail": "1,050 records in effect · 150 plantsbase only"
+  },
+  {
+   "name": "T10.11 GPK query API is exposed read-only on the page",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "url": "http://127.0.0.1:60714/Generative-Planting/knowledge/tests.html",
+ "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
+ "wallSeconds": 8.1,
+ "pythonParity": {
+  "ok": true,
+  "checked": {
+   "queries": 9,
+   "baseQueries": 9,
+   "activeIds": 1064
+  },
+  "problems": []
+ }
+}
