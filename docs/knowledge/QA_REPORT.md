@@ -8,7 +8,7 @@ Run 2026-11-26 on branch `feature/dynamic-knowledge-canvas` (worktree `ARCH540/G
 | Acceptance in headless Chrome (core + real UI in an iframe, own test databases) | `python3 -I tools/knowledge/run_knowledge_tests.py` | **65/65**, 0 skipped on this machine | `docs/qa/knowledge_browser_tests.json` |
 | Python retrieval CLI vs browser | (same run) `kq.py parity` | **identical** revision, 1,064 active ids, ids + scores of 9 queries (after edits) and 9 Base queries | `docs/qa/knowledge_parity.json` |
 | Spatial model (unchanged) | `python3 -I tools/test_model.py` | **23/23** | — |
-| Spatial viewer in the browser | `python3 -I tools/run_browser_tests.py --url …` | SPATIAL_BROWSER_RESULT | — |
+| Spatial viewer in the browser | `python3 -I tools/run_browser_tests.py --url …` | **42/42** (the branch's spatial viewer, headless Chrome; the first attempt timed out while another agent's suite was using the CPU and port 8791) | — |
 
 ## Acceptance tests (brief §10)
 
@@ -25,7 +25,7 @@ Run 2026-11-26 on branch `feature/dynamic-knowledge-canvas` (worktree `ARCH540/G
 | T09 Data usage | **Pass (data retrieval only)** | same query before/after: revision in, superseded/excluded out, different revision id, trace stored, cross-region results flagged (T09.1–3). No LLM ran, so nothing is claimed about design behaviour |
 | T10 Real interface | **Pass** | Graph node, relation line, Matrix cell and Table row open the same inspector; revise in the inspector updates Table, Matrix, Graph and the counts; Add-knowledge note appears in Graph and Inspector; reload keeps it; undo in the change drawer returns to Base; `GPK` read-only (T10.0–11) |
 | T11 Privacy / safety | **Pass** | no e-mail, keys, raw survey export or respondent map in the seed; `private-inputs/` ignored and untracked; no slide tables/lists in the seed; instruction-like text stored as one data record; unknown event types refused (seed T11.a–c, T11.1–3) |
-| T12 Spatial compatibility | SPATIAL_T12 | every `sp.*` mapped with a status; Terra Cotta stays a cultivar (`cultivar_of` achillea-millefolium); both Cornus sericea ids → cornus-sericea; placeholders/lawn unresolved; `data/` unchanged; model tests 23/23 (seed T12.a–e, T12.1–3) |
+| T12 Spatial compatibility | **Pass** | every `sp.*` mapped with a status; Terra Cotta stays a cultivar (`cultivar_of` achillea-millefolium); both Cornus sericea ids → cornus-sericea; placeholders/lawn unresolved; `data/` unchanged; model tests 23/23, viewer tests 42/42 (seed T12.a–e, T12.1–3) |
 
 ## Manual walkthrough (browser pane, 1440×900 and 375×812)
 

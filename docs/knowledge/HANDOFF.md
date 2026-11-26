@@ -60,7 +60,7 @@ python3 -I tools/knowledge/kq.py search "Kinnikinnick drought" --place place:met
 | 浏览器验收 `knowledge/tests.html`（T01–T12，含真实 UI iframe 操作、IndexedDB 刷新、导出导入） | 65/65（P57 私有用例在本机运行；在没有 private-inputs 的环境会显示 SKIP） |
 | Python `kq.py` 与浏览器一致性 | 一致：同一 revision、1,064 条有效记录、9 个查询的 id 与分数完全相同 |
 | 空间模型 `tools/test_model.py` | 23/23 |
-| 空间模型浏览器测试 | 见 `QA_REPORT.md` |
+| 空间模型浏览器测试 `tools/run_browser_tests.py` | 42/42 |
 
 ## 需要 Kay 决定 / 确认
 
