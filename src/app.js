@@ -187,7 +187,7 @@ async function main() {
   // ================================================================ status (always says which design, and how certain)
   function renderStatus() {
     const n = $('#note'); const d = store.draftInfo();
-    let t = st.design === 'working' && d ? `Working design, ${d.from === 'blank' ? 'started from blank beds' : 'started from the reference'}: ${d.changes} change${d.changes === 1 ? '' : 's'}, kept in this browser.` : 'Reference: schematic reconstruction, not a survey.';
+    let t = st.design === 'working' && d ? (doc.active() ? `Working design, ${d.from === 'blank' ? 'started from blank beds' : 'started from the reference'}: ${doc.state.assignments.length} painted space${doc.state.assignments.length === 1 ? '' : 's'}, kept in this browser.` : `Working design, ${d.from === 'blank' ? 'started from blank beds' : 'started from the reference'}: ${d.changes} change${d.changes === 1 ? '' : 's'}, kept in this browser.`) : 'Reference: schematic reconstruction, not a survey.';
     if (st.filter === 'terrain') t += ' Showing terrain only.'; else if (st.filter === 'site') t += ' Planting hidden.';
     n.textContent = t;
   }

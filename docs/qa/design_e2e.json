@@ -1,8 +1,8 @@
 {
  "runner": "headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels",
  "url": "http://127.0.0.1:8794/Generative-Planting/",
- "knowledgeDb": "gp-knowledge-e2e-1795750727",
- "started": "2026-11-26 20:38:47",
+ "knowledgeDb": "gp-knowledge-e2e-1795753170",
+ "started": "2026-11-26 21:19:30",
  "experiments": {
   "A": {
    "assignments": [
@@ -33,7 +33,7 @@
       },
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 702.2
+     "ms": 804.5
     },
     {
      "id": "as.2",
@@ -63,7 +63,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 776.4
+     "ms": 853
     }
    ],
    "totals": {
@@ -186,18 +186,44 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 176.6
+     "ms": 197.2
     }
    ],
    "check": {
     "plants": 942,
     "onPathOrOutside": 0
    },
-   "area": []
+   "area": [
+    {
+     "id": "as.4",
+     "type": "area",
+     "label": "Native meadow · painted area",
+     "mixId": "mix.native-meadow",
+     "frozen": false,
+     "areaM2": 163.6,
+     "perennials": 874,
+     "bulbs": 0,
+     "density": 5.341,
+     "beds": [
+      "bed.C1",
+      "bed.B1",
+      "bed.B2",
+      "bed.RG"
+     ],
+     "outsideBedsM2": 133.903,
+     "validation": {
+      "checked": 874,
+      "dropped": 0,
+      "why": {},
+      "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
+     },
+     "ms": 37.8
+    }
+   ]
   },
   "C": {
    "underTrees": {
-    "as.3": {
+    "as.4": {
      "plants": 936,
      "underCrown": 4,
      "speciesUnderCrown": {
@@ -229,7 +255,7 @@
       "bed.TE"
      ]
     },
-    "as.4": {
+    "as.5": {
      "plants": 1033,
      "underCrown": 0,
      "speciesUnderCrown": {},
@@ -264,39 +290,71 @@
    },
    "hypotheticalWetness": {
     "off": {
-     "plants": 0,
-     "knownHydrology": 0,
+     "plants": 7726,
+     "knownHydrology": 6187,
      "meanZ": {
-      "dry": null,
-      "moist": null,
-      "wet": null
+      "dry": 175.607,
+      "moist": 175.606,
+      "wet": 175.608
      },
      "n": {
-      "dry": 0,
-      "moist": 0,
-      "wet": 0
+      "dry": 3769,
+      "moist": 2011,
+      "wet": 407
      }
     },
     "on": {
-     "plants": 0,
-     "knownHydrology": 0,
+     "plants": 7737,
+     "knownHydrology": 4240,
      "meanZ": {
-      "dry": null,
-      "moist": null,
-      "wet": null
+      "dry": 175.855,
+      "moist": 175.611,
+      "wet": 175.605
      },
      "n": {
-      "dry": 0,
-      "moist": 0,
-      "wet": 0
+      "dry": 6,
+      "moist": 1233,
+      "wet": 3001
      }
     },
-    "rules": [],
-    "substitutions": 0,
-    "fields": []
+    "rules": [
+     {
+      "rule": "role-preference",
+      "label": "Roles shifted by a site rule",
+      "effect": "4134 cells took another role than without the rule"
+     },
+     {
+      "rule": "hyp-wetness",
+      "label": "Hypothetical: lower ground is wetter",
+      "basis": "hydrology zone per species, official meadow lists (S-OGD-MEADOW); the wetness field itself is NOT site data",
+      "field": "hyp.low-ground-wetter",
+      "hypothetical": true,
+      "effect": "0 same-role substitutions, 0 positions unplanted"
+     }
+    ],
+    "substitutions": 26,
+    "fields": [
+     {
+      "field": "field.elevation",
+      "use": "z of every plant: bilinear DEM at the plant position (display exaggeration never used)"
+     },
+     {
+      "field": "field.distance-to-edge",
+      "use": "plants stay ≥ 0.18 m inside the bed outline"
+     },
+     {
+      "field": "field.canopy",
+      "use": "existing tree positions: plants keep 0.6 m from crown centres"
+     },
+     {
+      "field": "hyp.low-ground-wetter",
+      "use": "HYPOTHETICAL scenario: species placed by the hydrology zone printed on the meadow lists",
+      "hypothetical": true
+     }
+    ]
    },
    "edgeRule": {
-    "emergents": 95,
+    "emergents": 88,
     "minDistanceToPathM": 0.61,
     "rule": 0.6
    }
@@ -310,8 +368,8 @@
       "layer": "base",
       "unit": "share of planted area",
       "target": 0.72,
-      "actual": 0.715,
-      "count": 3775
+      "actual": 0.717,
+      "count": 3511
      },
      {
       "id": "groups",
@@ -319,8 +377,8 @@
       "layer": "base",
       "unit": "share of planted area",
       "target": 0.28,
-      "actual": 0.271,
-      "count": 1433
+      "actual": 0.27,
+      "count": 1321
      },
      {
       "id": "emergents",
@@ -328,8 +386,8 @@
       "layer": "overlay",
       "unit": "plants / m²",
       "target": 0.11,
-      "actual": 0.079,
-      "count": 72
+      "actual": 0.076,
+      "count": 65
      },
      {
       "id": "bulbs",
@@ -337,12 +395,12 @@
       "layer": "ephemeral",
       "unit": "drift coverage",
       "target": 0.12,
-      "actual": 0.142,
-      "count": 2076
+      "actual": 0.133,
+      "count": 1817
      }
     ],
     "version": 1,
-    "plants": 5280
+    "plants": 4897
    },
    "after": {
     "roles": [
@@ -351,18 +409,18 @@
       "name": "Long-lived matrix",
       "layer": "base",
       "unit": "share of planted area",
-      "target": 0.72,
-      "actual": 0.715,
-      "count": 3775
+      "target": 0.5,
+      "actual": 0.511,
+      "count": 2975
      },
      {
       "id": "groups",
       "name": "Groups",
       "layer": "base",
       "unit": "share of planted area",
-      "target": 0.28,
-      "actual": 0.271,
-      "count": 1433
+      "target": 0.5,
+      "actual": 0.479,
+      "count": 2789
      },
      {
       "id": "emergents",
@@ -370,8 +428,8 @@
       "layer": "overlay",
       "unit": "plants / m²",
       "target": 0.11,
-      "actual": 0.079,
-      "count": 72
+      "actual": 0.073,
+      "count": 62
      },
      {
       "id": "bulbs",
@@ -379,43 +437,45 @@
       "layer": "ephemeral",
       "unit": "drift coverage",
       "target": 0.12,
-      "actual": 0.142,
-      "count": 2076
+      "actual": 0.133,
+      "count": 1817
      }
     ],
-    "version": 1,
-    "plants": 5280
+    "version": 3,
+    "plants": 5826
    },
    "hashesBefore": {
-    "mix.block-colour": 1581112857,
-    "mix.dropseed-matrix": 137038166,
-    "mix.under-trees": 2270264937,
-    "kept": 3245912128
+    "mix.block-colour": 3426639566,
+    "mix.organic-groups": 83350861,
+    "mix.dropseed-matrix": 3260767223,
+    "mix.under-trees": 3066024866,
+    "kept": 1749648819
    },
    "hashesAfter": {
-    "mix.block-colour": 1581112857,
-    "mix.dropseed-matrix": 137038166,
-    "mix.under-trees": 2270264937,
-    "kept": 3245912128
+    "mix.block-colour": 3426639566,
+    "mix.organic-groups": 83350861,
+    "mix.under-trees": 3066024866,
+    "kept": 1749648819,
+    "mix.dropseed-matrix": 2684354654
    },
    "kept": [
     [
      2462,
-     3245912128
+     1749648819
     ],
     [
      2462,
-     3245912128
+     1749648819
     ]
    ],
    "localEdit": {
     "outsideBefore": [
-     23804,
-     846841960
+     24632,
+     1148101423
     ],
     "outsideAfter": [
-     23804,
-     921549208
+     24632,
+     1148101423
     ]
    }
   },
@@ -442,13 +502,13 @@
     "results": [
      {
       "ok": true,
-      "recordId": "my-rec-mwyg0hbe-522b58c2",
-      "eventId": "ev-mwyg0hbe-de644881",
-      "revision": "base-ebbbf3db18e5+1e:a2242a69"
+      "recordId": "my-rec-mwyhrz6f-b9b07326",
+      "eventId": "ev-mwyhrz6f-de8151ac",
+      "revision": "base-ebbbf3db18e5+1e:da831391"
      }
     ],
     "errors": [],
-    "plantsAfter": 24303
+    "plantsAfter": 25141
    },
    "afterNarrowingScope": {
     "underCrown": {
@@ -484,12 +544,12 @@
   },
   "F": {
    "seasonMay": {
-    "total": 24303,
+    "total": 25141,
     "known": 33,
     "coverage": 0.001,
     "blooming": 33,
     "speciesKnown": 1,
-    "speciesUnknown": 40
+    "speciesUnknown": 53
    }
   }
  },
@@ -552,7 +612,7 @@
    "experiment": "B",
    "name": "a curve drawn with the mouse becomes ONE assignment across ≥ 3 beds",
    "ok": true,
-   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 176.6}]"
+   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 197.2}]"
   },
   {
    "experiment": "B",
@@ -563,8 +623,8 @@
   {
    "experiment": "B",
    "name": "an area drawn across beds is clipped to the beds (one assignment, several beds, path area unplanted)",
-   "ok": false,
-   "detail": "[]"
+   "ok": true,
+   "detail": "[{'id': 'as.4', 'type': 'area', 'label': 'Native meadow · painted area', 'mixId': 'mix.native-meadow', 'frozen': False, 'areaM2': 163.6, 'perennials': 874, 'bulbs': 0, 'density': 5.341, 'beds': ['bed.C1', 'bed.B1', 'bed.B2', 'bed.RG'], 'outsideBedsM2': 133.903, 'validation': {'checked': 874, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 37.8}]"
   },
   {
    "experiment": "C",
@@ -593,62 +653,62 @@
   {
    "experiment": "C",
    "name": "scenario OFF: species of every hydrology class are spread over the same ground (mean z of wet ≈ dry, within 0.05 m)",
-   "ok": false,
-   "detail": "{'plants': 0, 'knownHydrology': 0, 'meanZ': {'dry': None, 'moist': None, 'wet': None}, 'n': {'dry': 0, 'moist': 0, 'wet': 0}}"
+   "ok": true,
+   "detail": "{'plants': 7726, 'knownHydrology': 6187, 'meanZ': {'dry': 175.607, 'moist': 175.606, 'wet': 175.608}, 'n': {'dry': 3769, 'moist': 2011, 'wet': 407}}"
   },
   {
    "experiment": "C",
    "name": "scenario ON (hypothetical, flagged): obligate-wet species move to lower ground than upland species (≥ 0.10 m lower on average)",
-   "ok": false,
-   "detail": "{'plants': 0, 'knownHydrology': 0, 'meanZ': {'dry': None, 'moist': None, 'wet': None}, 'n': {'dry': 0, 'moist': 0, 'wet': 0}}"
+   "ok": true,
+   "detail": "{'plants': 7737, 'knownHydrology': 4240, 'meanZ': {'dry': 175.855, 'moist': 175.611, 'wet': 175.605}, 'n': {'dry': 6, 'moist': 1233, 'wet': 3001}}"
   },
   {
    "experiment": "C",
    "name": "the scenario is labelled hypothetical in the result and its basis is the official list attribute",
-   "ok": false,
-   "detail": "[]"
+   "ok": true,
+   "detail": "[{'rule': 'role-preference', 'label': 'Roles shifted by a site rule', 'effect': '4134 cells took another role than without the rule'}, {'rule': 'hyp-wetness', 'label': 'Hypothetical: lower ground is wetter', 'basis': 'hydrology zone per species, official meadow lists (S-OGD-MEADOW); the wetness field itself is NOT site data', 'field': 'hyp.low-ground-wetter', 'hypothetical': True, 'effect': '0 same-role substitutions, 0 positions unplanted'}]"
   },
   {
    "experiment": "C",
    "name": "role rule on a real field: Dropseed emergents all ≥ 0.6 m from paths (distance-to-path, OSM)",
    "ok": true,
-   "detail": "{'emergents': 95, 'minDistanceToPathM': 0.61, 'rule': 0.6}"
+   "detail": "{'emergents': 88, 'minDistanceToPathM': 0.61, 'rule': 0.6}"
   },
   {
    "experiment": "D",
    "name": "Keep brush: B5 kept as a frozen snapshot",
    "ok": true,
-   "detail": "[{'id': 'as.6', 'order': 4, 'frozen': True, 'created': '2026-11-27T03:49:10.189Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
+   "detail": "[{'id': 'as.7', 'order': 5, 'frozen': True, 'created': '2026-11-27T04:37:55.620Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
   },
   {
    "experiment": "D",
-   "name": "mix edit is held as pending changes and previewed before it is applied",
-   "ok": false,
-   "detail": "{'pending': 1, 'text': 'Pending changes\\nLong-lived matrix: share 0.72 → 0.5\\nPreview\\nApply to 1 space\\nDiscard'}"
+   "name": "mix edit is held as pending changes and previewed (plants and role shares before → after) before it is applied",
+   "ok": true,
+   "detail": "{'pending': 2, 'text': '2 changes not applied yet\\nLong-lived matrix: share 0.72 → 0.5\\nGroups: + sp.echinacea-hula-dancer\\n\\nPreview: 24,192 → 25,121 plants in 1 space; the new plants are outlined on the plan.\\n\\nPreview\\nApply to 1 space\\nDiscard', 'roles': ['planted area: 72 % → 51 %', 'planted area: 27 % → 48 %', 'plants / m²: 0.08 → 0.07', 'drift coverage: 0.13 → 0.13']}"
   },
   {
    "experiment": "D",
    "name": "every non-frozen Dropseed space follows the new version (groups share rises, version + 2)",
-   "ok": false,
-   "detail": "[[{'id': 'matrix', 'name': 'Long-lived matrix', 'layer': 'base', 'unit': 'share of planted area', 'target': 0.72, 'actual': 0.715, 'count': 3775}, {'id': 'groups', 'name': 'Groups', 'layer': 'base', 'unit': 'share of planted area', 'target': 0.28, 'actual': 0.271, 'count': 1433}, {'id': 'emergents', 'name': 'Emergents', 'layer': 'overlay', 'unit': 'plants / m²', 'target': 0.11, 'actual': 0.079, 'count': 72}, {'id': 'bulbs', 'name': 'Spring bulbs', 'layer': 'ephemeral', 'unit': 'drift coverage', 'target': 0.12, 'actual': 0.142, 'count': 2076}], [{'id': 'matrix', 'name': 'Long-lived matrix', 'la"
+   "ok": true,
+   "detail": "[[{'id': 'matrix', 'name': 'Long-lived matrix', 'layer': 'base', 'unit': 'share of planted area', 'target': 0.72, 'actual': 0.717, 'count': 3511}, {'id': 'groups', 'name': 'Groups', 'layer': 'base', 'unit': 'share of planted area', 'target': 0.28, 'actual': 0.27, 'count': 1321}, {'id': 'emergents', 'name': 'Emergents', 'layer': 'overlay', 'unit': 'plants / m²', 'target': 0.11, 'actual': 0.076, 'count': 65}, {'id': 'bulbs', 'name': 'Spring bulbs', 'layer': 'ephemeral', 'unit': 'drift coverage', 'target': 0.12, 'actual': 0.133, 'count': 1817}], [{'id': 'matrix', 'name': 'Long-lived matrix', 'lay"
   },
   {
    "experiment": "D",
    "name": "the kept B5 snapshot is byte-identical after the mix edit",
    "ok": true,
-   "detail": "[[2462, 3245912128], [2462, 3245912128]]"
+   "detail": "[[2462, 1749648819], [2462, 1749648819]]"
   },
   {
    "experiment": "D",
    "name": "spaces of another mix (Colour blocks) are untouched",
    "ok": true,
-   "detail": "[1581112857, 1581112857]"
+   "detail": "[3426639566, 3426639566]"
   },
   {
    "experiment": "D",
    "name": "a local repaint changes nothing outside its area (plants outside identical)",
-   "ok": false,
-   "detail": "[[23804, 846841960], [23804, 921549208]]"
+   "ok": true,
+   "detail": "[[24632, 1148101423], [24632, 1148101423]]"
   },
   {
    "experiment": "E",
@@ -684,7 +744,7 @@
    "experiment": "F",
    "name": "Undo and Redo through the bar buttons",
    "ok": true,
-   "detail": "[16878, 16877, 16878]"
+   "detail": "[17840, 17843, 17840]"
   },
   {
    "experiment": "F",
@@ -696,7 +756,7 @@
    "experiment": "F",
    "name": "season feedback uses only applicable phenology records and reports the coverage",
    "ok": true,
-   "detail": "{'total': 24303, 'known': 33, 'coverage': 0.001, 'blooming': 33, 'speciesKnown': 1, 'speciesUnknown': 40}"
+   "detail": "{'total': 25141, 'known': 33, 'coverage': 0.001, 'blooming': 33, 'speciesKnown': 1, 'speciesUnknown': 53}"
   },
   {
    "experiment": "F",
@@ -708,13 +768,13 @@
    "experiment": "F",
    "name": "structured operations preview, then apply through the same engine",
    "ok": true,
-   "detail": "['Preview (not applied): point group of 7 (Colour blocks) · edit Colour blocks: Emergents: density 0.18 → 0.24\\nplants 24303 → 24303', 'Applied: point group of 7 (Colour blocks) · edit Colour blocks: Emergents: density 0.18 → 0.24\\nplants 24303 → 24303']"
+   "detail": "['Preview (not applied): point group of 7 (Colour blocks) · edit Colour blocks: Emergents: density 0.18 → 0.24\\nplants 25141 → 25141', 'Applied: point group of 7 (Colour blocks) · edit Colour blocks: Emergents: density 0.18 → 0.24\\nplants 25141 → 25141']"
   },
   {
    "experiment": "F",
    "name": "after a reload the design document is restored and rebuilt to the same plants",
    "ok": true,
-   "detail": "[16878, 16878]"
+   "detail": "[17840, 17840]"
   },
   {
    "experiment": "F",
@@ -750,7 +810,7 @@
   },
   {
    "file": "docs/screenshots/integrated/B02-area-across-beds.png",
-   "caption": "Experiment B: a lasso area across C2, B2 and the path between them — clipped to the beds"
+   "caption": "Experiment B: a lasso area (Native meadow) across C2, B2 and the path between them — clipped to the beds"
   },
   {
    "file": "docs/screenshots/integrated/C01-under-trees-crowns.png",
@@ -766,7 +826,7 @@
   },
   {
    "file": "docs/screenshots/integrated/D01-mix-preview.png",
-   "caption": "Experiment D: Dropseed matrix edited (matrix 72 % → 50 %, + Echinacea 'Hula Dancer' in the groups) — preview, not applied yet"
+   "caption": "Experiment D: Dropseed matrix edited (matrix 72 % → 50 %, + Echinacea pallida 'Hula Dancer' in the groups) — preview, not applied yet"
   },
   {
    "file": "docs/screenshots/integrated/D02-mix-applied.png",
@@ -797,6 +857,6 @@
    "caption": "The iterated design in plan"
   }
  ],
- "finished": "2026-11-26 20:53:58",
- "summary": "31/38 checks passed"
+ "finished": "2026-11-26 21:43:59",
+ "summary": "38/38 checks passed"
 }

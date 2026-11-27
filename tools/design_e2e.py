@@ -78,6 +78,7 @@ class Page:
         return self.js(f"(() => {{ const v = GP.viewState().view; if (v === 'plan') return GP._plan.T({x}, {y}); const s = GP._scene.screenOf({x}, {y}); return s; }})()")
 
     def shot(self, path):
+        self.mouse("mouseMoved", 700, 8)  # pointer on the bar: no hover tag over the canvas
         self.js("new Promise((r) => { const t = setTimeout(r, 1500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); })")
         time.sleep(0.35)
         open(path, "wb").write(base64.b64decode(self("Page.captureScreenshot", format="png")["data"]))
@@ -222,7 +223,7 @@ def main():
             # C1: Under trees in B4 (no tree crown) and in TE (an existing NAIP crown, steeper)
             r = run([{"op": "fill", "beds": ["bed.TE"], "mix": "mix.under-trees"}])
             asgTE = r["created"][0]
-            r = run([{"op": "paint", "geometry": {"type": "Polygon", "coordinates": [[[48, -38], [64, -38], [64, -24], [48, -24], [48, -38]]]}, "mix": "mix.under-trees"}])
+            r = run([{"op": "paint", "geometry": {"type": "Polygon", "coordinates": [[[54, -68], [84, -68], [84, -50], [54, -50], [54, -68]]]}, "mix": "mix.under-trees"}])
             asgME = r["created"][0]
             c1 = P.js(f"""(() => {{ const out = {{}}; for (const id of ['{asgTE}', '{asgME}']) {{ const g = GP.design.generated(id); const pl = GP.design.plants(id); const trees = GP._cs._trees;
                 const under = pl.filter((p) => trees.some((t) => Math.hypot(t.x - p.x, t.y - p.y) <= t.r)); const sp = {{}}; for (const p of under) sp[p.speciesId] = (sp[p.speciesId] || 0) + 1;
@@ -235,8 +236,10 @@ def main():
             check("C", "Under trees in TE: under the existing crown only species with shade knowledge applying in Detroit (Cornus sericea, USDA North America record)", te["underCrown"] > 0 and set(te["speciesUnderCrown"]) <= {"sp.m-cornus-sericea", "sp.mertensia-virginica"} and c1["shadeOK"]["sp.m-cornus-sericea"] is True, te)
             check("C", "positions under the crown with no qualified species are left unplanted, with the reason", te["unplanted"].get("crown", 0) > 0, te["unplanted"])
             check("C", "plants keep ≥ 0.6 m from existing tree centres (approximate trunks)", te["minTrunkM"] >= 0.6 and c1[asgME]["minTrunkM"] >= 0.6, [te["minTrunkM"], c1[asgME]["minTrunkM"]])
+            check("C", "the same mix in an East Meadow area with a crown: Cornus under the crown, unqualified positions unplanted, open ground planted with every role", c1[asgME]["underCrown"] > 0 and set(c1[asgME]["speciesUnderCrown"]) <= {"sp.m-cornus-sericea", "sp.mertensia-virginica"} and c1[asgME]["unplanted"].get("crown", 0) > 0 and c1[asgME]["plants"] > 300, c1[asgME])
             check("C", "the East Meadow area: the boardwalk inside it stays unplanted", c1[asgME]["unplanted"].get("blocked", 0) > 0, c1[asgME]["unplanted"])
-            P.js("(() => { const p = GP._plan; p.view.cx = 60; p.view.cy = -24; p.view.scale = 9; p.request(); return true; })()"); time.sleep(0.3)
+            P.click_el('[data-cb=species]')
+            P.js("(() => { const p = GP._plan; p.view.cx = 62; p.view.cy = -32; p.view.scale = 9; p.request(); return true; })()"); time.sleep(0.3)
             shot("C01-under-trees-crowns", "Experiment C: Under trees in TE and part of the East Meadow — under existing crowns only species with applicable shade knowledge; × = left unplanted (no qualified species), boardwalk excluded")
             # C2: the same Native meadow mix on low and high ground, without and with the HYPOTHETICAL wetness scenario
             r = run([{"op": "paint", "geometry": {"type": "Polygon", "coordinates": [[[-47, -80], [-10, -80], [-10, -40], [-47, -40], [-47, -80]]]}, "mix": "mix.native-meadow"}])
@@ -249,8 +252,9 @@ def main():
             on = P.js(f"{stat}('{asgMW}')"); g = P.js(f"GP.design.generated('{asgMW}').diag")
             exps["C"]["hypotheticalWetness"] = {"off": off, "on": on, "rules": g["rules"], "substitutions": len(g["substitutions"]), "fields": g["fields"]}
             check("C", "scenario OFF: species of every hydrology class are spread over the same ground (mean z of wet ≈ dry, within 0.05 m)", off["meanZ"]["wet"] is not None and abs(off["meanZ"]["wet"] - off["meanZ"]["dry"]) < 0.05, off)
-            check("C", "scenario ON (hypothetical, flagged): obligate-wet species move to lower ground than upland species (≥ 0.10 m lower on average)", on["meanZ"]["wet"] is not None and on["meanZ"]["dry"] - on["meanZ"]["wet"] >= 0.10, on)
+            check("C", "scenario ON (hypothetical, flagged): species sort along the ground — mean z wet < moist < dry, wet ≥ 0.10 m below dry", None not in on["meanZ"].values() and on["meanZ"]["wet"] < on["meanZ"]["moist"] < on["meanZ"]["dry"] and on["meanZ"]["dry"] - on["meanZ"]["wet"] >= 0.10, on)
             check("C", "the scenario is labelled hypothetical in the result and its basis is the official list attribute", any(rr.get("hypothetical") for rr in g["rules"]) and any("S-OGD-MEADOW" in (rr.get("basis") or "") for rr in g["rules"]), g["rules"])
+            P.click_el('[data-cb=hydrology]')
             P.js("(() => { const p = GP._plan; p.view.cx = -27; p.view.cy = -60; p.view.scale = 11; p.request(); return true; })()"); time.sleep(0.3)
             shot("C02-wetness-on", "Experiment C: Native meadow in the West Meadow with the HYPOTHETICAL 'lower ground is wetter' scenario — wet-listed species gather on low ground")
             run([{"op": "setScenario", "wet": False}]); time.sleep(0.2)
@@ -261,6 +265,7 @@ def main():
             exps["C"]["edgeRule"] = em
             check("C", "role rule on a real field: Dropseed emergents all ≥ 0.6 m from paths (distance-to-path, OSM)", em["emergents"] > 0 and em["minDistanceToPathM"] >= 0.6, em)
             run([{"op": "remove", "assignment": asgMW}, {"op": "remove", "assignment": asgME}])
+            P.click_el('[data-cb=mix]')
 
         # ============================================================ D: edit a shared mix; a kept local area and another mix are not touched
         if want("D"):
@@ -285,11 +290,12 @@ def main():
             kept_before = P.js("(() => { const S = GP._store; const k = S.model.placements.filter((p) => p.kind === 'plants' && !p.mixId); let h = 0, n = 0; for (const p of k) for (const i of S.instancesOfPlacement(p.id)) { n++; h = (h + ((Math.imul(Math.round(S.inst.x[i] * 1000) ^ Math.imul(Math.round(S.inst.y[i] * 1000), 31), 2654435761) ^ S.inst.sp[i]) >>> 0)) >>> 0; } return [n, h]; })()")
             # edit the shared mix in the mix editor: matrix share 72 % → 50 %, Pending → Preview → Apply
             P.click_el('[data-edit="mix.dropseed-matrix"]'); time.sleep(0.2)
-            P.js("(() => { const i = document.querySelector('[data-share=matrix]'); i.value = 0.5; i.dispatchEvent(new Event('change')); return true; })()")
+            P.js("(() => { const i = document.querySelector('[data-share=matrix]'); i.value = 50; i.dispatchEvent(new Event('change')); return true; })()")
+            P.click_el('#dpanel [data-open=groups]'); time.sleep(0.1)
             P.js("(() => { const i = document.querySelector('[data-add=groups]'); i.value = \"Echinacea pallida 'Hula Dancer'\"; i.dispatchEvent(new Event('change')); return true; })()")
             P.click_el('#dpanel [data-a=preview]'); time.sleep(0.3)
-            prev = P.js("({ pending: GP._ui && document.querySelectorAll('#dpanel .d-pend li').length, text: document.querySelector('#dpanel .d-pend').innerText })")
-            check("D", "mix edit is held as pending changes and previewed before it is applied", prev["pending"] == 2 and "Preview" in prev["text"], prev)
+            prev = P.js("({ pending: document.querySelectorAll('#dpanel .d-pend li').length, text: document.querySelector('#dpanel .d-pend').innerText, roles: [...document.querySelectorAll('#dpanel .d-ba')].map((e) => e.innerText) })")
+            check("D", "mix edit is held as pending changes and previewed (plants and role shares before → after) before it is applied", prev["pending"] == 2 and "Preview:" in prev["text"] and len(prev["roles"]) >= 2, prev)
             shot("D01-mix-preview", "Experiment D: Dropseed matrix edited (matrix 72 % → 50 %, + Echinacea pallida 'Hula Dancer' in the groups) — preview, not applied yet")
             P.click_el('#dpanel [data-a=apply]'); time.sleep(0.4)
             after = P.js(hashes); fba = P.js("GP.design.feedback()")
@@ -332,11 +338,13 @@ def main():
             check("E", "narrowing the knowledge scope to Detroit-only removes Cornus sericea (its record is for North America) from under the crown", "sp.m-cornus-sericea" not in e2["underCrown"] and "sp.m-cornus-sericea" in e0["underCrown"], [e0, e2])
             check("E", "applying the North America record to Detroit (a stored scope decision) brings Cornus back", e3["underCrown"].get("sp.m-cornus-sericea", 0) > 0 and bool(usda), e3)
             check("E", "missing knowledge is reported as unknown, never invented", all(m[1] in ("unknown", "not applicable here") for m in missing), missing)
-            P.js("(() => { const p = GP._plan; p.view.cx = 31; p.view.cy = 4; p.view.scale = 20; p.request(); return true; })()"); time.sleep(0.3)
+            P.click_el('[data-cb=species]')
+            P.js("(() => { const p = GP._plan; p.view.cx = 61; p.view.cy = -3; p.view.scale = 26; p.request(); return true; })()"); time.sleep(0.3)
             # open the plant card of a Geranium under the crown
             pos = P.js("(() => { const S = GP._store; const trees = GP._cs._trees; for (const p of S.model.placements) { if (p.kind !== 'plants' || p.assignmentId !== window.__te) continue; for (const i of S.instancesOfPlacement(p.id)) { const sp = S.speciesByIndex[S.inst.sp[i]].id; const x = S.inst.x[i], y = S.inst.y[i]; if (sp === 'sp.m-geranium-maculatum' && trees.some((t) => Math.hypot(t.x - x, t.y - y) <= t.r)) return 'pi.' + i; } } return null; })()")
             if pos: P.js(f"GP.select('{pos}'); true"); time.sleep(0.3)
             shot("E01-knowledge-card", "Experiment E: a Geranium maculatum planted under the TE crown after the personal Detroit exposure record — its knowledge card")
+            P.click_el('[data-cb=mix]')
 
         # ============================================================ F (part 2): iterate — undo / redo, 2D/3D, reference, operations drawer
         if want("F"):

@@ -267,7 +267,7 @@ function paintBedLabels(ctx, s, T, o) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = rgba(TOK.paper, 0.92); ctx.strokeText(code, q[0], q[1]);
     ctx.fillStyle = b.props.style === 'M' ? TOK.ink : TOK.inkDeep; ctx.fillText(code, q[0], q[1]);
-    if (sc > 12 && big) {
+    if (sc > 12 && big && !s.view.designing) { // in a working design the bed's original style is not the planting any more
       ctx.font = `500 9.5px ${SANS}`; const t = b.props.styleName.toUpperCase();
       ctx.strokeText(t, q[0], q[1] + fs * 0.95); ctx.fillStyle = TOK.ink; ctx.fillText(t, q[0], q[1] + fs * 0.95);
     }
@@ -286,6 +286,9 @@ export function paintInstances(ctx, s, T, o) {
   const unk = { halo: rgba('#B7B2A4', 0.18), haloG: rgba('#B7B2A4', 0.16), ring: rgba('#8E897C', 0.4), core: '#C9C4B6', grass: rgba('#A39E90', 0.55), bulb: rgba('#B7B2A4', 0.5) };
   const OFF = new Map(); const off = (sp) => { let c = OFF.get(sp.index); if (!c) { const lf = speciesLeaf(sp); c = { halo: rgba(lf, 0.16), haloG: rgba(lf, 0.14), ring: rgba(mix(lf, TOK.inkDeep, 0.4), 0.4), core: mix(lf, TOK.inkDeep, 0.2), grass: rgba(mix(lf, TOK.inkDeep, 0.25), 0.6), bulb: rgba(lf, 0.4) }; OFF.set(sp.index, c); } return c; };
   const byMix = s.view.colorBy === 'mix';
+  const byHydro = s.view.colorBy === 'hydrology' && s.view.hydro;
+  const hy = (c) => ({ halo: rgba(c, 0.55), haloG: rgba(c, 0.5), ring: rgba(mix(c, TOK.inkDeep, 0.4), 0.6), core: mix(c, TOK.inkDeep, 0.2), grass: rgba(mix(c, TOK.inkDeep, 0.2), 0.85), bulb: rgba(c, 0.8) });
+  const HY = { dry: hy('#C9A24E'), moist: hy('#7FA36B'), wet: hy('#4F7FA6'), unk: hy('#C9C4B6') };
   const MC = new Map(); const mixCol = (c, k) => { const key = c + (k % 4); let v = MC.get(key); if (!v) { const cc = mix(c, k % 2 ? TOK.inkDeep : '#FFFFFF', 0.08 + (k % 4) * 0.06); v = { halo: rgba(cc, 0.5), haloG: rgba(cc, 0.42), ring: rgba(mix(cc, TOK.inkDeep, 0.4), 0.6), core: mix(cc, TOK.inkDeep, 0.25), grass: rgba(mix(cc, TOK.inkDeep, 0.3), 0.75), bulb: rgba(mix(cc, TOK.inkDeep, 0.3), 0.7) }; MC.set(key, v); } return v; };
   const C = new Map(); const col = (sp) => { let c = C.get(sp.index); if (!c) { const pc = speciesPlanColor(sp); c = { halo: rgba(pc, haloA), haloG: rgba(pc, haloA * 0.8), ring: rgba(mix(pc, TOK.inkDeep, 0.4), 0.5), core: mix(speciesFlower(sp), TOK.inkDeep, close ? 0.08 : 0.15), grass: rgba(mix(speciesLeaf(sp), TOK.inkDeep, 0.3), close ? 0.75 : 0.55), bulb: rgba(mix(speciesFlower(sp), TOK.inkDeep, 0.35), 0.8) }; C.set(sp.index, c); } return c; };
   for (let i = 0; i < t.n; i++) {
@@ -296,6 +299,7 @@ export function paintInstances(ctx, s, T, o) {
     const q = T(x, y);
     let cc = col(sp);
     if (ph && t.k[i] === 1) { const b = ph.get(sp.index); cc = b == null ? unk : b ? cc : off(sp); } // month view: known bloom, known not, unknown
+    else if (byHydro && t.k[i] === 1) { cc = HY[s.view.hydro.get(sp.index) || 'unk']; }
     else if (byMix && t.k[i] === 1) { const pl = s.placementByIndex[t.pl[i]]; if (pl && pl.color) cc = mixCol(pl.color, sp.index); } // colour by mix: the paint reads at a glance
     if (L === 'veg.bulbs') { if (!mid) continue; ctx.fillStyle = cc.bulb; ctx.beginPath(); ctx.arc(q[0], q[1], close ? 1.4 : 0.9, 0, 7); ctx.fill(); continue; }
     // design plants (k = 1): one symbol per planned plant, sized by its planned spacing; proxies keep the build's sizing

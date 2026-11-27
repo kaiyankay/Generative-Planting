@@ -66,11 +66,13 @@ export function createDesignUI(ctx) {
   function run(ops, label) {
     if (!doc.active()) { say('Start a working design first.'); return null; }
     ui.busy = true; app.classList.add('d-busy'); renderChip('Computing…');
-    let r;
+    let r; const keepSel = selectedAssignment(); const selBed = keepSel && store.selection ? (store.getObject(store.selection.id) || {}).bedId : null;
     try { r = ctx.api.design.run(ops, { label }); } catch (e) { console.error(e); r = { ok: false, errors: [{ message: String(e.message || e) }] }; }
     ui.busy = false; app.classList.remove('d-busy');
     if (!r.ok) say('Not applied: ' + r.errors.map((e) => e.message).join('; '), 5200);
-    else say(`${r.said.join(' · ')} — ${n0(r.plantsAfter)} plants`);
+    else { const t = ui.fb ? ui.fb.totals : null; say(`${r.said.join(' · ')}${t ? ` — ${n0(t.perennials)} perennials + ${n0(t.bulbs)} bulbs in the design` : ''}`); }
+    // the placement of a regenerated space gets a new id: keep the same space selected so its card stays open
+    if (r.ok && keepSel && doc.state.assignments.some((a) => a.id === keepSel.id)) { const pl = store.model.placements.filter((p) => p.assignmentId === keepSel.id); const pick = pl.find((p) => p.bedId === selBed) || pl[0]; if (pick) store.select({ id: pick.id }); }
     return r;
   }
   function undo() { const r = doc.undo(); if (!r.ok) say(r.error); else say('Undone'); }
@@ -91,10 +93,11 @@ export function createDesignUI(ctx) {
           ${f ? `<span class="d-mu">${n0(f.perennials)} plants · ${n0(f.areaM2)} m²</span>` : ''}</span>
           <button class="d-ed" data-edit="${esc(m.id)}" title="Edit mix" aria-label="Edit ${esc(m.name)}">${ICO('<path d="M4 14.5V16h1.5l8-8-1.5-1.5-8 8zM14.2 5.3l1.5 1.5 1-1-1.5-1.5z" fill="currentColor"/>', 14)}</button></div>`; }).join('')}</div>
       <div class="d-pf"><p>${ui.tool === 'select' ? 'Pick a mix to start painting.' : `Painting with <b>${esc(curMix().name)}</b>.`}</p>
-        <div class="d-cb" role="radiogroup" aria-label="Colour the plants by"><span>Plants by</span>${['species', 'mix'].map((k) => `<button role="radio" aria-checked="${ui.colorBy === k}" data-cb="${k}">${k}</button>`).join('')}</div></div>`;
+        <div class="d-cb" role="radiogroup" aria-label="Colour the plants by"><span>Plants by</span>${[['species', 'species'], ['mix', 'mix'], ['hydrology', 'water']].map(([k, l]) => `<button role="radio" aria-checked="${ui.colorBy === k}" data-cb="${k}" title="${k === 'hydrology' ? 'Hydrology zone of the species (official meadow lists or your record): dry · moist · wet; grey = unknown' : 'Colour the plants by ' + l}">${l}</button>`).join('')}</div>
+        ${ui.colorBy === 'hydrology' ? '<p class="d-key"><i style="--c:#C9A24E"></i>dry <i style="--c:#7FA36B"></i>moist <i style="--c:#4F7FA6"></i>wet <i style="--c:#C9C4B6"></i>unknown</p>' : ''}</div>`;
     pal.querySelectorAll('[data-mix]').forEach((e) => { const pickIt = () => { ui.mixId = e.dataset.mix; if (ui.tool === 'select') setTool('fill'); renderPalette(); renderHint(); }; e.addEventListener('click', (ev) => { if (ev.target.closest('[data-edit]')) return; pickIt(); }); e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickIt(); } }); e.addEventListener('dblclick', () => openMixEditor(e.dataset.mix)); });
     pal.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openMixEditor(b.dataset.edit)));
-    pal.querySelectorAll('[data-cb]').forEach((b) => b.addEventListener('click', () => { ui.colorBy = b.dataset.cb; store.view.colorBy = ui.colorBy; renderPalette(); plan.request(); }));
+    pal.querySelectorAll('[data-cb]').forEach((b) => b.addEventListener('click', () => setColorBy(b.dataset.cb)));
     pal.querySelector('[data-a=new]').onclick = () => { const r = run([{ op: 'createMix', name: 'My mix', system: 'custom' }]); if (r && r.ok) { ui.mixId = r.mixes[0]; openMixEditor(r.mixes[0]); } };
   }
 
@@ -105,7 +108,7 @@ export function createDesignUI(ctx) {
     tgroup.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tool === t)));
     const tool = t === 'select' ? null : toolHandler;
     plan.tool = tool; if (scene) scene.setTool(tool);
-    app.dataset.tool = t; renderHint(); plan.request();
+    app.dataset.tool = t; renderHint(); renderPalette(); plan.request();
   }
   const toolHandler = {
     down(x, y, e) { if (x == null) return; ui.stroke = { pts: [[x, y]], shift: e.shiftKey, t0: performance.now() }; },
@@ -132,8 +135,11 @@ export function createDesignUI(ctx) {
       }
       if (ui.tool === 'line') { if (len < 1) { say('Drag a longer curve.'); return; } const c = smoothLine(pts, { step: 0.5 }); run([{ op: 'line', coordinates: c, widthM: ui.lineW, mode: ui.lineMode, mix: m.id }]); return; }
       if (['area', 'erase', 'keep'].includes(ui.tool)) {
-        if (pts.length < 3 || click) { say('Drag around the area.'); return; }
-        const g = clean(ringFrom(smoothLine(pts, { step: 0.35, iterations: 1 }))); if (!g || area(g) < 0.5) { say('Area too small.'); return; }
+        if (click) { say('Drag a loop around the area, or drag across it for a rectangle.'); return; }
+        let g = pts.length >= 3 ? clean(ringFrom(smoothLine(pts, { step: 0.35, iterations: 1 }))) : null;
+        const a0 = pts[0], a1 = pts[pts.length - 1];
+        if ((!g || area(g) < 0.15 * len * len / 4) && Math.abs(a1[0] - a0[0]) > 0.5 && Math.abs(a1[1] - a0[1]) > 0.5) g = ringFrom([[a0[0], a0[1]], [a1[0], a0[1]], [a1[0], a1[1]], [a0[0], a1[1]]]); // a straight drag → its rectangle
+        if (!g || area(g) < 0.5) { say('That area is under 0.5 m²: drag a larger loop, or across the area for a rectangle.'); return; }
         if (ui.tool === 'area') run([{ op: 'paint', geometry: g, mix: m.id }]);
         else if (ui.tool === 'erase') run([{ op: 'erase', geometry: g }]);
         else run([{ op: 'keep', geometry: g }]);
@@ -191,8 +197,8 @@ export function createDesignUI(ctx) {
       if (ui.tool === 'line') { g.strokeStyle = rgba(m.color, 0.45); g.lineWidth = Math.max(2, ui.lineW * sc); g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); g.strokeStyle = mixColor(m.color, TOK.inkDeep, 0.4); g.lineWidth = 1.2; g.stroke(); }
       else { g.closePath(); g.fillStyle = rgba(ui.tool === 'erase' ? '#A04A2A' : ui.tool === 'keep' ? TOK.inkDeep : m.color, 0.18); g.fill(); g.strokeStyle = ui.tool === 'erase' ? '#A04A2A' : TOK.inkDeep; g.lineWidth = 1.3; g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); } }
     // preview: plants of the candidate state, hollow, in the mix colour
-    if (ui.preview && ui.preview.target) { for (const p of ui.preview.target) { const c = p.color || '#888'; g.strokeStyle = rgba(mixColor(c, TOK.inkDeep, 0.3), 0.85); g.lineWidth = 0.9; g.beginPath(); for (const q of p.plants) { if (sc < 6 && q[3] < 0.3) continue; const s = T(q[0], q[1]); const r = Math.max(1.2, q[3] * 0.42 * sc); g.moveTo(s[0] + r, s[1]); g.arc(s[0], s[1], r, 0, 7); } g.stroke(); }
-      const s = T(...(plan.viewBox().slice(0, 2))); g.font = `600 12px ${SANS}`; g.fillStyle = TOK.select; g.textAlign = 'left'; g.fillText('PREVIEW — not applied', 24, 76); }
+    if (ui.preview && ui.preview.target) { g.fillStyle = rgba(TOK.paper, 0.62); g.fillRect(0, 0, plan.w, plan.h); for (const p of ui.preview.target) { const c = p.color || '#888'; g.strokeStyle = rgba(mixColor(c, TOK.inkDeep, 0.55), 0.95); g.lineWidth = 0.9; g.beginPath(); for (const q of p.plants) { if (sc < 6 && q[3] < 0.3) continue; const s = T(q[0], q[1]); const r = Math.max(1.2, q[3] * 0.42 * sc); g.moveTo(s[0] + r, s[1]); g.arc(s[0], s[1], r, 0, 7); } g.stroke(); }
+      const s = T(...(plan.viewBox().slice(0, 2))); g.font = `600 12px ${SANS}`; g.fillStyle = TOK.select; g.textAlign = 'left'; g.fillText('Preview — not applied yet', plan.padFor().l + 4, 80); }
   };
   // 3D: the stroke is drawn on a screen-space ink layer while dragging
   function drawInk() {
@@ -214,13 +220,27 @@ export function createDesignUI(ctx) {
     return doc.state.assignments.find((a) => a.id === p.assignmentId) || null;
   }
   ctx.claimsSelection = (sel) => { if (!sel || !designing()) return false; const o = store.getObject(sel.id); if (!o) return false; const k = store.kindOf(sel.id); if (k === 'instance' && o.type === 'designPlant') return true; if (k === 'placement' && o.kind === 'plants') return true; return false; };
-  store.on('selection', (sel) => { if (ctx.claimsSelection(sel)) { const o = store.getObject(sel.id); openPanel(store.kindOf(sel.id) === 'instance' ? 'plant' : 'space'); } else if (ui.panel === 'plant' || ui.panel === 'space') openPanel(null); plan.request(); });
+  store.on('selection', (sel) => { if (ctx.claimsSelection(sel)) { openPanel(store.kindOf(sel.id) === 'instance' ? 'plant' : 'space', { force: true }); } else if (sel && ui.panel) openPanel(null); else if (ui.panel === 'plant' || ui.panel === 'space') openPanel(null); plan.request(); });
+  // in design mode a click on a painted space selects the space (then a plant of it), before the bed underneath
+  ctx.picker.pre = (x, y, scale) => {
+    if (!designing() || ui.tool !== 'select') return null;
+    const a = assignmentAt(x, y); if (!a) return null;
+    const pls = store.model.placements.filter((p) => p.assignmentId === a.id); if (!pls.length) return null;
+    const bed = store.getBedAt(x, y); const pl = pls.find((p) => bed && p.bedId === bed.id) || pls[0];
+    const cur = store.selection ? store.getObject(store.selection.id) : null;
+    const curPl = cur ? (store.kindOf(store.selection.id) === 'instance' ? cur.placementId : cur.id) : null;
+    if (curPl && pls.some((p) => p.id === curPl)) { const i = store.nearestInstance(x, y, Math.max(0.35, 6 / Math.max(1, scale)), (k) => store.inst.k[k] === 1 && pls.some((p) => p.index === store.inst.pl[k])); if (i >= 0) return { id: 'pi.' + i }; }
+    return { id: pl.id };
+  };
 
-  function openPanel(kind) {
+  function confirmDiscard() { if (ui.panel === 'mix' && ui.pending && ui.pending.length) { const m = doc.mix(ui.editMixId); return confirm(`Discard ${ui.pending.length} change${ui.pending.length === 1 ? '' : 's'} to ${m ? m.name : 'the mix'} that ${ui.pending.length === 1 ? 'is' : 'are'} not applied?`); } return true; }
+  function openPanel(kind, { force = false } = {}) {
+    if (!force && kind !== 'mix' && !confirmDiscard()) return false;
     ui.panel = kind; if (kind !== 'mix') { ui.pending = null; ui.editMixId = null; }
     if (kind !== 'mix' && ui.preview) { ui.preview = null; plan.request(); }
     $('#dFeedback').setAttribute('aria-pressed', String(kind === 'feedback'));
-    renderPanel();
+    renderPanel(); renderChip();
+    return true;
   }
   function renderPanel() {
     panel.hidden = !designing() || !ui.panel;
@@ -244,7 +264,7 @@ export function createDesignUI(ctx) {
     const st2 = doc.state.settings;
     panel.innerHTML = head('Feedback', `${doc.last ? esc(doc.last.label) + ' · ' : ''}${doc.last && doc.last.ms != null ? doc.last.ms + ' ms' : ''}`) + `
       <div class="d-kpi"><div><b>${n0(f.totals.perennials)}</b><span>perennials</span></div><div><b>${n0(f.totals.bulbs)}</b><span>bulbs</span></div><div><b>${n0(f.totals.areaM2)}</b><span>m² painted</span></div><div><b>${f.totals.density.toFixed(1)}</b><span>per m²</span></div><div><b>${f.totals.species}</b><span>species</span></div></div>
-      ${f.mixes.map((m) => `<section class="d-sec"><h4><span class="d-dot" style="--c:${m.color}"></span>${esc(m.name)} <span class="muted">v${m.version} · ${m.assignments} space${m.assignments === 1 ? '' : 's'} · ${n0(m.areaM2)} m²</span></h4><table class="d-tbl"><tbody>${roleRows(m.roles, m.color)}</tbody></table><p class="d-note">Grey: target · colour: actual. Base roles by planted area; overlay as plants / m²; drifts as coverage.</p></section>`).join('')}
+      ${f.mixes.map((m) => `<section class="d-sec"><h4><span class="d-dot" style="--c:${m.color}"></span>${esc(m.name)} <span class="muted">v${m.version} · ${m.assignments} space${m.assignments === 1 ? '' : 's'} · ${n0(m.areaM2)} m²</span></h4><table class="d-tbl"><tbody>${roleRows(m.roles, m.color)}</tbody></table></section>`).join('')}<p class="d-note">Bars: grey is the target, colour the result. Base roles by planted area, over-the-base plants per m², drifts by coverage.</p>
       <section class="d-sec"><h4>Unfilled and conflicts</h4>
         ${f.open.length ? `<p>${n0(f.openM2)} m² of open bed not painted yet: ${f.open.map((o) => esc(o.bedId.replace('bed.', ''))).join(', ')} <button class="lnk" data-a="fillopen">Fill with ${esc(curMix().name)}</button></p>` : '<p class="muted">Every open bed is painted.</p>'}
         ${f.unplanted.filter((u) => u.why !== 'blocked').length ? `<ul class="d-list">${f.unplanted.filter((u) => u.why !== 'blocked').map((u) => `<li><b>${n0(u.count)}</b> positions — ${esc(u.label)}</li>`).join('')}</ul>` : '<p class="muted">No position was left unplanted by a rule.</p>'}
@@ -253,12 +273,12 @@ export function createDesignUI(ctx) {
       ${f.rules.length || f.substitutions.length ? `<section class="d-sec"><h4>Site rules at work</h4><ul class="d-list">${dedupeRules(f.rules).map((r) => `<li><b>${esc(r.label)}</b>${r.hypothetical ? ' <span class="d-hyp">hypothetical</span>' : ''}: ${esc(r.effect)}${r.basis ? `<br><span class="d-note">${esc(r.basis)}</span>` : ''}</li>`).join('')}</ul>
         ${f.substitutions.filter((s) => s.why !== 'preference').length ? `<p class="d-note">Same-role substitutions: ${f.substitutions.filter((s) => s.why !== 'preference').slice(0, 5).map((s) => `${esc(spShort(s.from))} → ${esc(spShort(s.to))} ×${s.n} (${esc(s.why)})`).join('; ')}</p>` : ''}</section>` : ''}
       <section class="d-sec"><h4>Season</h4><div class="d-month"><input type="range" min="0" max="12" step="1" value="${ui.month || 0}" aria-label="Month" data-a="month"><span>${ui.month ? MONTHS[ui.month - 1] : 'off'}</span></div>
-        ${sz ? `<p><b>${n0(sz.blooming)}</b> plants in flower · bloom known for <b>${pct(sz.coverage)}</b> of plants (${sz.speciesKnown} of ${sz.speciesKnown + sz.speciesUnknown} species).</p>${sz.flowering.length ? `<p class="d-note">${sz.flowering.slice(0, 6).map((q) => esc(spShort(q.id))).join(', ')}</p>` : ''}<p class="d-note">${esc(sz.note)}</p>` : '<p class="d-note">Choose a month: plants with a bloom record that applies here show their flower colour, plants without a record turn grey (unknown).</p>'}</section>
-      <section class="d-sec"><h4>Scenario and knowledge scope</h4>
-        <label class="d-chk"><input type="checkbox" data-a="wet" ${st2.scenarioWet ? 'checked' : ''}> <span><b>Hypothetical:</b> lower ground is wetter <span class="d-hyp">not site data</span><br><span class="d-note">Species are placed by the hydrology zone printed on the official meadow lists; soil moisture itself stays unknown.</span></span></label>
-        <div class="d-scope">Design rules use records ${['same', 'within', 'broader', 'elsewhere'].map((k) => `<label><input type="checkbox" data-scope="${k}" ${library.policy.accept.has(k) ? 'checked' : ''}> ${{ same: 'for Detroit', within: 'inside Detroit', broader: 'for a region containing it', elsewhere: 'from elsewhere' }[k]}</label>`).join('')}<span class="d-note">Knowledge: ${esc(library.status)}</span></div></section>
-      <section class="d-sec"><h4>Reference comparison <span class="muted">15 main beds</span></h4><p>Reference: ${cmp.reference.species} species in ${cmp.reference.placements} patches (schematic) · Working: ${cmp.working.species} species, ${n0(cmp.working.plants)} plants · ${cmp.sharedSpecies} species in both.</p>
-        <button class="btn small" data-a="ref">Show the reference</button> <span class="d-note">${esc(cmp.reference.note)}</span></section>`;
+        ${sz ? `<p><b>${n0(sz.blooming)}</b> plants in flower · bloom known for <b>${pct(sz.coverage)}</b> of plants (${sz.speciesKnown} of ${sz.speciesKnown + sz.speciesUnknown} species).</p>${sz.flowering.length ? `<p class="d-note">${sz.flowering.slice(0, 6).map((q) => esc(spShort(q.id))).join(', ')}</p>` : ''}<p class="d-note">${esc(sz.note)}</p>${sz.coverage < 0.5 ? '<p class="d-note">To fill the gaps: select a plant on the plan and add its flowering months; the season view updates at once.</p>' : ''}` : '<p class="d-note">Choose a month: plants with a bloom record that applies here show their flower colour, plants without a record turn grey (unknown).</p>'}</section>
+      <details class="d-sec"${st2.scenarioWet || library.policy.accept.size !== 3 ? ' open' : ''}><summary>Scenario and knowledge scope — these change the design</summary>
+        <label class="d-chk"><input type="checkbox" data-a="wet" ${st2.scenarioWet ? 'checked' : ''}> <span><b>Hypothetical:</b> lower ground is wetter <span class="d-hyp">not site data</span><br><span class="d-note">Within each painted space its lowest ground counts as wet and its highest as dry; species follow the hydrology zone printed on the official meadow lists. Soil moisture itself stays unknown.</span></span></label>
+        <div class="d-scope">Design rules use records ${['same', 'within', 'broader', 'elsewhere'].map((k) => `<label><input type="checkbox" data-scope="${k}" ${library.policy.accept.has(k) ? 'checked' : ''}> ${{ same: 'for Detroit', within: 'inside Detroit', broader: 'for a region containing it', elsewhere: 'from elsewhere' }[k]}</label>`).join('')}<span class="d-note">Knowledge: ${esc(library.status)}</span></div></details>
+      <details class="d-sec"><summary>Compare with the reference (15 main beds)</summary><p>Reference: ${cmp.reference.species} species in ${cmp.reference.placements} patches (schematic) · Working: ${cmp.working.species} species, ${n0(cmp.working.plants)} plants · ${cmp.sharedSpecies} species in both.</p>
+        <button class="btn small" data-a="ref">Show the reference</button> <span class="d-note">${esc(cmp.reference.note)}</span></details>`;
     bindClose();
     panel.querySelector('[data-a=month]').addEventListener('input', (e) => setMonth(+e.target.value || null));
     panel.querySelector('[data-a=wet]').addEventListener('change', (e) => run([{ op: 'setScenario', wet: e.target.checked }]));
@@ -267,6 +287,11 @@ export function createDesignUI(ctx) {
     panel.querySelector('[data-a=ref]').addEventListener('click', () => ctx.toggleReference());
   }
   const dedupeRules = (rules) => { const m = new Map(); for (const r of rules) { const k = r.rule; const e = m.get(k); if (!e) m.set(k, { ...r, n: 1 }); else { e.n++; e.effect = e.n + ' spaces · ' + r.effect; } } return [...m.values()]; };
+  function setColorBy(k) {
+    ui.colorBy = k; store.view.colorBy = k;
+    if (k === 'hydrology') { const h = new Map(); for (const sp of store.model.species) { const v = library.hydrology(sp.id); h.set(sp.index, v.range && v.range.length ? (v.range.length === 1 ? v.range[0] : v.range.includes('wet') && v.range.includes('dry') ? 'moist' : v.range[v.range.length - 1]) : null); } store.view.hydro = h; }
+    renderPalette(); plan.request();
+  }
   function setMonth(m) {
     ui.month = m; store.view.month = m || null;
     if (m) { const ph = new Map(); for (const sp of store.model.species) { const b = library.bloom(sp.id); ph.set(sp.index, b.status === 'known' ? b.months.includes(m) : null); } store.view.phenology = ph; } else store.view.phenology = null;
@@ -335,38 +360,50 @@ export function createDesignUI(ctx) {
   }
 
   // ---- mix editor: pending changes → Preview → Apply (a shared mix updates every non-frozen space that uses it)
-  function openMixEditor(id) { ui.editMixId = id; ui.pending = []; ui.preview = null; ui.panel = 'mix'; $('#dFeedback').setAttribute('aria-pressed', 'false'); renderPanel(); }
+  function openMixEditor(id) { if (ui.editMixId !== id && !confirmDiscard()) return; ui.editMixId = id; ui.pending = []; ui.openRole = null; ui.preview = null; ui.panel = 'mix'; $('#dFeedback').setAttribute('aria-pressed', 'false'); renderPanel(); }
   function renderMixEditor() {
     const base = doc.mix(ui.editMixId); if (!base) { openPanel(null); return; }
     let m = base; for (const ch of ui.pending) { try { m = changeMix(m, ch).mix; } catch { /* shown on apply */ } }
     const uses = doc.state.assignments.filter((a) => a.mixId === base.id); const live = uses.filter((a) => !a.frozen).length;
-    const kn = (id) => { const p = library.profile(id); const dot = (ok, t) => `<i class="${ok ? 'k' : 'u'}" title="${esc(t)}"></i>`; return `<span class="d-kn">${dot(p.hydrology.status !== 'unknown', 'hydrology ' + p.hydrology.status)}${dot(p.exposure.status === 'known', 'light ' + p.exposure.status)}${dot(p.bloom.status === 'known', 'flowering ' + p.bloom.status)}</span>`; };
+    const kn = (id) => { const p = library.profile(id); const dot = (ok, t) => `<i class="${ok ? 'k' : 'u'}" title="${esc(t)}"></i>`; return `<span class="d-kn" title="knowledge: hydrology · light · flowering">${dot(p.hydrology.status !== 'unknown', 'hydrology ' + p.hydrology.status)}${dot(p.exposure.status === 'known', 'light ' + p.exposure.status)}${dot(p.bloom.status === 'known', 'flowering ' + p.bloom.status)}</span>`; };
     const allSp = store.model.species.filter((s) => s.plantType !== 'tree' && !s.id.startsWith('sp.unidentified') && s.id !== 'sp.lawn');
-    panel.innerHTML = head(`<input type="color" value="${m.color}" data-c="color" aria-label="Mix colour"> <input class="d-name" value="${esc(m.name)}" data-c="name" aria-label="Mix name">`, `${esc(SYSTEMS[m.system] || m.system)} · v${base.version}${ui.pending.length ? ` → v${base.version + ui.pending.length} (pending)` : ''} · used by ${uses.length} space${uses.length === 1 ? '' : 's'}${uses.length - live ? `, ${uses.length - live} frozen` : ''} · ${m.status}`) + `
+    const baseTot = m.roles.filter((r) => r.layer === 'base').reduce((a, r) => a + r.share, 0) || 1;
+    const val = (r) => (r.layer === 'base' ? Math.round((r.share / baseTot) * 100) + ' %' : r.layer === 'overlay' ? (+r.density).toFixed(2) + ' / m²' : Math.round(r.coverage * 100) + ' % drifts');
+    if (!ui.openRole || !m.roles.some((r) => r.id === ui.openRole)) ui.openRole = m.roles[0] && m.roles[0].id;
+    const fm = ui.fb && ui.fb.mixes.find((x) => x.id === base.id);
+    const pv = ui.preview && ui.preview.mixId === base.id ? ui.preview : null;
+    const roleRow = (r) => { const open = r.id === ui.openRole; const now = fm && fm.roles.find((q) => q.id === r.id); const after = pv && pv.roles ? pv.roles[r.id] : null;
+      return `<section class="d-role${open ? ' open' : ''}" data-role="${esc(r.id)}">
+        <button class="d-rsum" data-open="${esc(r.id)}" aria-expanded="${open}"><span class="d-rnm">${esc(r.name)}</span><span class="d-rv">${esc(val(r))}</span><span class="d-rc">${r.species.length} sp · ${r.spacingM} m</span></button>
+        ${pv ? `<p class="d-ba">${esc(r.layer === 'base' ? 'planted area' : r.layer === 'overlay' ? 'plants / m²' : 'drift coverage')}: ${now ? (r.layer === 'base' ? pct(now.actual) : f2(now.actual)) : '—'} → <b>${after == null ? '—' : r.layer === 'base' ? pct(after) : f2(after)}</b></p>` : ''}
+        ${open ? `<div class="d-rbody"><div class="d-rh"><input class="d-rn" value="${esc(r.name)}" data-rp="name" aria-label="Role name"><span class="d-lay">${esc(LAYERS[r.layer])}</span></div>
+          <div class="d-rg">
+            <label>${r.layer === 'base' ? 'Share of area %' : r.layer === 'overlay' ? 'Plants per m²' : 'Drift coverage %'}<input type="number" step="${r.layer === 'overlay' ? 0.01 : 1}" min="0" max="${r.layer === 'overlay' ? 4 : 100}" value="${r.layer === 'base' ? Math.round((r.share / baseTot) * 100) : r.layer === 'overlay' ? r.density : Math.round(r.coverage * 100)}" data-share="${esc(r.id)}" data-layer="${r.layer}"></label>
+            <label>Spacing m<input type="number" step="0.05" min="0.1" max="3" value="${r.spacingM}" data-sp="${esc(r.id)}"></label>
+            <label>Arrangement<select data-arr="${esc(r.id)}">${ARRANGEMENTS[r.layer].map((x) => `<option${x === r.arrangement ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+            ${['blocks', 'groups'].includes(r.arrangement) ? `<label>Patch m²<input type="number" step="0.5" min="0.5" max="20" value="${r.patchM2 || 2}" data-patch="${esc(r.id)}"></label>` : ''}
+          </div>
+          <p class="d-fr">Community role <b>${esc(r.functionalRole || '—')}</b> <span class="d-bas ${esc(r.functionalBasis || '')}">${esc(BASIS[r.functionalBasis] || 'unknown')}</span>${r.designRole ? ` · plan role <b>${esc(r.designRole)}</b> <span class="d-bas legend">${esc(BASIS[r.designRoleBasis] || '')}</span>` : ''}${r.rules && r.rules.minPathM ? ` · keeps ${r.rules.minPathM} m off paths` : ''}</p>
+          <ul class="d-sps">${r.species.map((q) => `<li><span class="d-dot" style="--c:${speciesPlanColor(store.getObject(q.id))}"></span><span class="d-spn" title="${esc(spName(q.id))}">${esc(spShort(q.id))}</span>${kn(q.id)}<input type="number" min="0" max="10" step="0.5" value="${q.weight}" data-w="${esc(r.id)}|${esc(q.id)}" aria-label="Weight of ${esc(spShort(q.id))}"><button class="lnk" data-rs="${esc(r.id)}|${esc(q.id)}" aria-label="Remove ${esc(spShort(q.id))}">×</button></li>`).join('')}</ul>
+          <div class="d-row"><input list="dsplist" placeholder="Add a species…" data-add="${esc(r.id)}" aria-label="Add a species to ${esc(r.name)}"><button class="lnk" data-rm="${esc(r.id)}">Remove role</button></div></div>` : ''}</section>`; };
+    panel.innerHTML = head(`<input type="color" value="${m.color}" data-c="color" aria-label="Mix colour"> <input class="d-name" value="${esc(m.name)}" data-c="name" aria-label="Mix name">`, `${esc(SYSTEMS[m.system] || m.system)} · v${base.version} · used by ${uses.length} space${uses.length === 1 ? '' : 's'}${uses.length - live ? `, ${uses.length - live} frozen (kept as they are)` : ''}${m.status === 'template' ? ' · template' : ''}`) + `
+      <div class="d-bars d-big" aria-hidden="true" style="--c:${m.color}">${m.roles.filter((r) => r.layer === 'base').map((r) => `<i style="flex:${r.share / baseTot}" title="${esc(r.name)}"></i>`).join('')}</div>
+      ${m.roles.map(roleRow).join('')}
+      <datalist id="dsplist">${allSp.map((s) => `<option value="${esc(s.canonicalKey)}"></option>`).join('')}</datalist>
+      <div class="d-row"><select data-k="newlayer" aria-label="Layer of the new role"><option value="base">base</option><option value="overlay">over the base</option><option value="ephemeral">ephemeral drift</option></select><button class="btn small" data-a="addrole">Add role</button></div>
+      <label class="d-chk small"><input type="checkbox" data-a="crown" ${m.rules && m.rules.crown ? 'checked' : ''}> Under existing tree crowns, plant only species with shade knowledge</label>
       <details class="d-sec"><summary>Basis and sources</summary><p class="d-note">${esc(m.basis && m.basis.summary)}</p>${(m.basis && m.basis.notes || []).map((t) => `<p class="d-note">${esc(t)}</p>`).join('')}<p class="d-note">Sources: ${esc((m.basis && m.basis.sourceRefs || []).join(', ') || '—')}</p></details>
-      ${m.roles.map((r) => `<section class="d-role" data-role="${esc(r.id)}"><div class="d-rh"><input class="d-rn" value="${esc(r.name)}" data-rp="name" aria-label="Role name"><span class="d-lay">${esc(LAYERS[r.layer])}</span><button class="lnk" data-rm="${esc(r.id)}" aria-label="Remove role">remove</button></div>
-        <div class="d-rg">
-          <label>${r.layer === 'base' ? 'Share' : r.layer === 'overlay' ? 'Plants / m²' : 'Coverage'}<input type="number" step="${r.layer === 'overlay' ? 0.01 : 0.05}" min="0" max="${r.layer === 'overlay' ? 4 : 1}" value="${+(r.layer === 'base' ? r.share : r.layer === 'overlay' ? r.density : r.coverage).toFixed(3)}" data-share="${esc(r.id)}"></label>
-          <label>Spacing m<input type="number" step="0.05" min="0.1" max="3" value="${r.spacingM}" data-sp="${esc(r.id)}"></label>
-          <label>Arrangement<select data-arr="${esc(r.id)}">${ARRANGEMENTS[r.layer].map((x) => `<option${x === r.arrangement ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-          ${['blocks', 'groups'].includes(r.arrangement) ? `<label>Patch m²<input type="number" step="0.5" min="0.5" max="20" value="${r.patchM2 || 2}" data-patch="${esc(r.id)}"></label>` : ''}
-        </div>
-        <p class="d-fr">Community role: <b>${esc(r.functionalRole || '—')}</b> <span class="d-bas ${esc(r.functionalBasis || '')}">${esc(BASIS[r.functionalBasis] || 'unknown')}</span>${r.designRole ? ` · plan role <b>${esc(r.designRole)}</b> <span class="d-bas legend">${esc(BASIS[r.designRoleBasis] || '')}</span>` : ''}${r.rules && r.rules.minPathM ? ` · keeps ${r.rules.minPathM} m off paths` : ''}</p>
-        <ul class="d-sps">${r.species.map((q) => `<li><span class="d-dot" style="--c:${speciesPlanColor(store.getObject(q.id))}"></span><span class="d-spn">${esc(spShort(q.id))}</span>${kn(q.id)}<input type="number" min="0" max="10" step="0.5" value="${q.weight}" data-w="${esc(r.id)}|${esc(q.id)}" aria-label="Weight"><button class="lnk" data-rs="${esc(r.id)}|${esc(q.id)}" aria-label="Remove">×</button></li>`).join('')}</ul>
-        <div class="d-row"><input list="dsplist" placeholder="Add or substitute a species…" data-add="${esc(r.id)}" aria-label="Add species"></div></section>`).join('')}
-      <datalist id="dsplist">${allSp.map((s) => `<option value="${esc(s.canonicalKey)}" data-id="${esc(s.id)}"></option>`).join('')}</datalist>
-      <div class="d-row"><select data-k="newlayer" aria-label="Layer of the new role"><option value="base">base</option><option value="overlay">over the base</option><option value="ephemeral">ephemeral drift</option></select><button class="btn small" data-a="addrole">Add role</button>
-        <label class="d-chk small"><input type="checkbox" data-a="crown" ${m.rules && m.rules.crown ? 'checked' : ''}> under tree crowns: shade knowledge required</label></div>
-      ${ui.pending.length ? `<section class="d-sec d-pend"><h4>Pending changes</h4><ol class="d-list small">${ui.pending.map((c, i) => { let s = c.op; try { s = changeMix(i ? ui.pending.slice(0, i).reduce((x, y) => changeMix(x, y).mix, base) : base, c).summary; } catch (e) { s = c.op + ' — ' + e.message; } return `<li>${esc(s)}</li>`; }).join('')}</ol>
-        ${ui.preview && ui.preview.mixId === base.id ? `<p>Preview: ${n0(ui.preview.before)} → <b>${n0(ui.preview.after)}</b> plants in ${live} space${live === 1 ? '' : 's'} (hollow circles in the plan).</p>` : ''}
-        <div class="d-actions"><button class="btn small" data-a="preview">Preview</button><button class="btn small primary" data-a="apply">Apply to ${live} space${live === 1 ? '' : 's'}</button><button class="lnk" data-a="discard">Discard</button></div></section>` : ''}
       <details class="d-sec"><summary>Versions</summary><ol class="d-list small">${(base.history || []).slice().reverse().map((h) => `<li>v${h.version} — ${esc(h.summary)}</li>`).join('')}</ol></details>
-      <div class="d-actions"><button class="btn small" data-a="dup">Duplicate</button><button class="btn small" data-a="paint">Paint with it</button></div>`;
+      <div class="d-actions"><button class="btn small" data-a="dup">Duplicate</button><button class="btn small" data-a="paint">Paint with it</button></div>
+      ${ui.pending.length ? `<section class="d-pend" aria-live="polite"><h4>${ui.pending.length} change${ui.pending.length === 1 ? '' : 's'} not applied yet</h4><ol class="d-list small">${ui.pending.map((c, i) => { let s = c.op; try { s = changeMix(i ? ui.pending.slice(0, i).reduce((x, y) => changeMix(x, y).mix, base) : base, c).summary; } catch (e) { s = c.op + ' — ' + e.message; } return `<li>${esc(s)}</li>`; }).join('')}</ol>
+        ${pv ? `<p class="d-note">Preview: ${n0(pv.before)} → <b>${n0(pv.after)}</b> plants in ${live} space${live === 1 ? '' : 's'}; the new plants are outlined on the plan.</p>` : ''}
+        <div class="d-actions"><button class="btn small${pv ? '' : ' primary'}" data-a="preview">Preview</button><button class="btn small${pv ? ' primary' : ''}" data-a="apply">Apply to ${live} space${live === 1 ? '' : 's'}</button><button class="lnk" data-a="discard">Discard</button></div></section>` : ''}`;
     bindClose();
     const push = (ch) => { ui.pending.push(ch); ui.preview = null; plan.request(); renderMixEditor(); };
+    panel.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { ui.openRole = b.dataset.open; renderMixEditor(); }));
     panel.querySelector('[data-c=color]').addEventListener('change', (e) => push({ op: 'setColor', color: e.target.value }));
     panel.querySelector('[data-c=name]').addEventListener('change', (e) => push({ op: 'rename', name: e.target.value }));
-    panel.querySelectorAll('[data-share]').forEach((i) => i.addEventListener('change', () => push({ op: 'setShare', roleId: i.dataset.share, value: +i.value, rebalance: true })));
+    panel.querySelectorAll('[data-share]').forEach((i) => i.addEventListener('change', () => { const L = i.dataset.layer; const v = L === 'overlay' ? +i.value : +i.value / 100; push({ op: 'setShare', roleId: i.dataset.share, value: v, rebalance: true }); }));
     panel.querySelectorAll('[data-sp]').forEach((i) => i.addEventListener('change', () => push({ op: 'setSpacing', roleId: i.dataset.sp, value: +i.value })));
     panel.querySelectorAll('[data-arr]').forEach((i) => i.addEventListener('change', () => push({ op: 'setRoleParam', roleId: i.dataset.arr, key: 'arrangement', value: i.value })));
     panel.querySelectorAll('[data-patch]').forEach((i) => i.addEventListener('change', () => push({ op: 'setRoleParam', roleId: i.dataset.patch, key: 'patchM2', value: +i.value })));
@@ -375,12 +412,20 @@ export function createDesignUI(ctx) {
     panel.querySelectorAll('[data-rs]').forEach((b) => b.addEventListener('click', () => { const [r, s] = b.dataset.rs.split('|'); push({ op: 'removeSpecies', roleId: r, speciesId: s }); }));
     panel.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => push({ op: 'removeRole', roleId: b.dataset.rm })));
     panel.querySelectorAll('[data-add]').forEach((i) => i.addEventListener('change', () => { const s = allSp.find((q) => q.canonicalKey === i.value); if (!s) { say('Pick a species from the list.'); return; } push({ op: 'addSpecies', roleId: i.dataset.add, speciesId: s.id }); }));
-    panel.querySelector('[data-a=addrole]').addEventListener('click', () => { const layer = panel.querySelector('[data-k=newlayer]').value; push({ op: 'addRole', role: { name: layer === 'base' ? 'New base role' : layer === 'overlay' ? 'New emergents' : 'New ephemerals', layer } }); });
+    panel.querySelector('[data-a=addrole]').addEventListener('click', () => { const layer = panel.querySelector('[data-k=newlayer]').value; push({ op: 'addRole', role: { name: layer === 'base' ? 'New base role' : layer === 'overlay' ? 'New emergents' : 'New ephemerals', layer } }); ui.openRole = null; });
     panel.querySelector('[data-a=crown]').addEventListener('change', (e) => push({ op: 'setRule', key: 'crown', value: e.target.checked ? 'require-shade-knowledge' : null }));
-    panel.querySelector('[data-a=preview]')?.addEventListener('click', () => { const r = ctx.api.design._ops.run([{ op: 'editMix', mix: base.id, changes: ui.pending }], { preview: true }); if (!r.ok) { say(r.errors.map((e) => e.message).join('; '), 5000); return; } const ids = new Set(doc.state.assignments.filter((a) => a.mixId === base.id && !a.frozen).map((a) => a.id)); ui.preview = { mixId: base.id, before: r.plantsBefore, after: r.plantsAfter, target: r.target.filter((p) => ids.has(p.assignmentId)) }; plan.request(); renderMixEditor(); });
+    panel.querySelector('[data-a=preview]')?.addEventListener('click', () => {
+      const r = ctx.api.design._ops.run([{ op: 'editMix', mix: base.id, changes: ui.pending }], { preview: true }); if (!r.ok) { say(r.errors.map((e) => e.message).join('; '), 5000); return; }
+      const ids = new Set(doc.state.assignments.filter((a) => a.mixId === base.id && !a.frozen).map((a) => a.id));
+      // role shares of the previewed state, for the before → after line of every role
+      const nm = r.state.mixes.find((x) => x.id === base.id); const area = {}, count = {}; let A = 0, planted = 0;
+      for (const c of r.comp.assignments) { if (c.a.mixId !== base.id) continue; planted += c.parts.reduce((s, p) => s + p.areaM2, 0); const P = c.gen.plants; for (const k of c.keep) { const rr = nm.roles[P.role[k]]; if (!rr) continue; count[rr.id] = (count[rr.id] || 0) + 1; if (P.layer[k] !== 2) { const a = P.size[k] * P.size[k] * 0.866; area[rr.id] = (area[rr.id] || 0) + a; A += a; } } }
+      const roles = {}; for (const rr of nm.roles) roles[rr.id] = rr.layer === 'base' ? (area[rr.id] || 0) / (A || 1) : rr.layer === 'overlay' ? (count[rr.id] || 0) / (planted || 1) : (count[rr.id] || 0) / Math.max(1, rr.densityInDrift || 16) / (planted || 1);
+      ui.preview = { mixId: base.id, before: r.plantsBefore, after: r.plantsAfter, roles, target: r.target.filter((p) => ids.has(p.assignmentId)) }; plan.request(); renderMixEditor();
+    });
     panel.querySelector('[data-a=apply]')?.addEventListener('click', () => { const ch = ui.pending; ui.pending = []; ui.preview = null; const r = run([{ op: 'editMix', mix: base.id, changes: ch }]); if (r && !r.ok) ui.pending = ch; renderMixEditor(); });
     panel.querySelector('[data-a=discard]')?.addEventListener('click', () => { ui.pending = []; ui.preview = null; plan.request(); renderMixEditor(); });
-    panel.querySelector('[data-a=dup]').addEventListener('click', () => { const r = run([{ op: 'createMix', from: base.id, name: base.name + ' copy' }]); if (r && r.ok) openMixEditor(r.mixes[0]); });
+    panel.querySelector('[data-a=dup]').addEventListener('click', () => { if (!confirmDiscard()) return; const r = run([{ op: 'createMix', from: base.id, name: base.name + ' copy' }]); if (r && r.ok) openMixEditor(r.mixes[0]); });
     panel.querySelector('[data-a=paint]').addEventListener('click', () => { ui.mixId = base.id; setTool('fill'); renderPalette(); });
   }
 
@@ -399,13 +444,16 @@ export function createDesignUI(ctx) {
       <div class="d-dgrid"><div><label class="d-lab" for="dAsk">Describe a change</label><textarea id="dAsk" rows="3" placeholder="e.g. make the matrix in B4 and B5 lighter and add more emergents along the path"></textarea>
         <button class="btn small" data-a="ask">Ask</button><p class="d-note" id="dAskOut">No language model is connected in this prototype (no authorised API key, no paid calls). Your words are not interpreted. A connected model would read the design context and propose the operations on the right; the engine checks and executes them.</p>
         <button class="lnk" data-a="ctx">Copy design context (JSON)</button></div>
-      <div><label class="d-lab" for="dJson">Design operations (JSON) — the same interface the brushes use</label><textarea id="dJson" rows="9" spellcheck="false">${esc(JSON.stringify(exampleOps(), null, 1))}</textarea>
-        <div class="d-actions"><button class="btn small" data-a="prev">Preview</button><button class="btn small primary" data-a="apply">Apply</button><button class="btn small" data-a="undo">Undo</button><button class="lnk" data-a="ref">Operations reference</button></div><pre class="d-out" id="dOut"></pre></div></div>`;
+      <div><label class="d-lab" for="dJson">Design operations (JSON) — the same interface the brushes use</label><textarea id="dJson" rows="8" spellcheck="false" placeholder='[{ "op": "fill", "beds": ["bed.B4"], "mix": "mix.dropseed-matrix" }]'></textarea>
+        <div class="d-actions"><button class="btn small primary" data-a="prev">Preview</button><button class="btn small" data-a="apply" disabled title="Preview first">Apply</button><button class="btn small" data-a="undo">Undo</button><button class="lnk" data-a="ex">Insert an example</button><button class="lnk" data-a="ref">Operations reference</button></div><pre class="d-out" id="dOut"></pre></div></div>`;
     drawer.querySelector('[data-a=close]').onclick = () => toggleDrawer(false);
     const out = drawer.querySelector('#dOut'); const parse = () => { try { return JSON.parse(drawer.querySelector('#dJson').value); } catch (e) { out.textContent = 'Not valid JSON: ' + e.message; return null; } };
     drawer.querySelector('[data-a=ask]').onclick = () => { drawer.querySelector('#dAskOut').innerHTML = '<b>Not interpreted.</b> No language model is connected, so the request was not turned into operations. Write them on the right, or copy the context to an external model and paste its operations back.'; };
     drawer.querySelector('[data-a=ctx]').onclick = async () => { const c = JSON.stringify(dops.context({ selection: store.selection }), null, 1); try { await navigator.clipboard.writeText(c); say('Design context copied (' + Math.round(c.length / 1024) + ' kB).'); } catch { out.textContent = c.slice(0, 4000) + '\n…'; } };
-    drawer.querySelector('[data-a=prev]').onclick = () => { const ops = parse(); if (!ops) return; const r = dops.run(ops, { preview: true }); if (!r.ok) { out.textContent = 'Refused:\n' + r.errors.map((e) => `#${e.index} ${e.op || ''}: ${e.message}`).join('\n'); return; } ui.preview = { target: r.target, before: r.plantsBefore, after: r.plantsAfter }; plan.request(); out.textContent = `Preview (not applied): ${r.said.join(' · ')}\nplants ${r.plantsBefore} → ${r.plantsAfter}${r.warnings.length ? '\n' + r.warnings.join('\n') : ''}`; };
+    const ta = drawer.querySelector('#dJson'); const applyB = drawer.querySelector('[data-a=apply]'); let previewed = null;
+    ta.addEventListener('input', () => { if (ta.value !== previewed) { applyB.disabled = true; applyB.classList.remove('primary'); } });
+    drawer.querySelector('[data-a=ex]').onclick = () => { ta.value = JSON.stringify(exampleOps(), null, 1); ta.dispatchEvent(new Event('input')); };
+    drawer.querySelector('[data-a=prev]').onclick = () => { const ops = parse(); if (!ops) return; const kOps = ops.some((o) => ['addKnowledge', 'applyRecordHere', 'setKnowledgePolicy'].includes(o.op)); if (kOps) { previewed = ta.value; applyB.disabled = false; out.textContent = 'Knowledge operations write your personal knowledge layer and cannot be previewed; Apply runs them.'; return; } const r = dops.run(ops, { preview: true }); if (!r.ok) { out.textContent = 'Refused:\n' + r.errors.map((e) => `#${e.index} ${e.op || ''}: ${e.message}`).join('\n'); return; } ui.preview = { target: r.target, before: r.plantsBefore, after: r.plantsAfter }; plan.request(); previewed = ta.value; applyB.disabled = false; applyB.classList.add('primary'); out.textContent = `Preview (not applied): ${r.said.join(' · ')}\nplants ${r.plantsBefore} → ${r.plantsAfter}${r.warnings.length ? '\n' + r.warnings.join('\n') : ''}`; };
     drawer.querySelector('[data-a=apply]').onclick = async () => { const ops = parse(); if (!ops) return; ui.preview = null; const kOps = ops.some((o) => ['addKnowledge', 'applyRecordHere', 'setKnowledgePolicy'].includes(o.op)); const r = kOps ? await dops.runAsync(ops) : run(ops); if (!r) return; out.textContent = r.ok ? `Applied: ${r.said.join(' · ')}\nplants ${r.plantsBefore ?? ''} → ${r.plantsAfter}` : 'Refused:\n' + r.errors.map((e) => `#${e.index} ${e.op || ''}: ${e.message}`).join('\n'); };
     drawer.querySelector('[data-a=undo]').onclick = () => { undo(); };
     drawer.querySelector('[data-a=ref]').onclick = () => { out.textContent = Object.entries(ctx.api.design.operations()).map(([k, v]) => `${k}(${v.args}) — ${v.does}`).join('\n'); };
@@ -413,13 +461,13 @@ export function createDesignUI(ctx) {
 
   // ---------------------------------------------------------------- chip, global refresh, keys
   function renderChip(busyText) {
-    chip.hidden = !designing(); if (chip.hidden) return;
+    chip.hidden = !designing() || (!!ui.panel && !busyText); if (!designing()) return;
     const f = ui.fb; const u = f ? f.unplanted.filter((q) => q.why !== 'blocked').reduce((a, q) => a + q.count, 0) : 0;
     chip.innerHTML = busyText ? `<span class="d-spin"></span>${busyText}` : f && f.totals.assignments ? `<b>${n0(f.totals.perennials)}</b> plants · ${n0(f.totals.areaM2)} m² · ${f.totals.density.toFixed(1)}/m²${f.openM2 > 0.5 ? ` · <span class="d-open">${n0(f.openM2)} m² open</span>` : ''}${u ? ` · <span class="d-warn">${n0(u)} unplanted</span>` : ''}${ui.month ? ` · ${MONTHS[ui.month - 1]}` : ''}` : 'Pick a mix and fill a bed';
     $('#dUndo').disabled = !doc.past.length; $('#dRedo').disabled = !doc.future.length;
   }
   function refresh() {
-    app.classList.toggle('designing', designing());
+    app.classList.toggle('designing', designing()); store.view.designing = designing();
     $('.d-bar').hidden = !designing();
     tgroup.hidden = !designing();
     if (!designing()) { if (ui.tool !== 'select') { plan.tool = null; if (scene) scene.setTool(null); } hint.hidden = true; }
@@ -429,12 +477,17 @@ export function createDesignUI(ctx) {
     if (scene && scene.repaintGroundNow) { clearTimeout(refresh._g); refresh._g = setTimeout(() => scene.repaintGroundNow(), 60); }
   }
   doc.on(() => refresh());
-  library.onChange(() => { if (ui.month) setMonth(ui.month); if (ui.panel) renderPanel(); });
+  library.onChange(() => { if (ui.month) setMonth(ui.month); if (ui.colorBy === 'hydrology') setColorBy('hydrology'); if (ui.panel) renderPanel(); });
   store.on('model', () => { if (!doc.active()) refresh(); });
   window.addEventListener('keydown', (e) => {
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
     if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) { if (!designing()) return; e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (e.key === ' ') { plan.spaceDown = true; }
+    if (e.key === 'Escape' && designing() && !ui.stroke && !ui.beds.length) {
+      if (!drawer.hidden) { toggleDrawer(false); e.stopImmediatePropagation(); return; }
+      if (ui.panel) { if (ui.panel === 'space' || ui.panel === 'plant') { store.select(null); } else openPanel(null); e.stopImmediatePropagation(); return; }
+      if (ui.tool !== 'select') { setTool('select'); e.stopImmediatePropagation(); return; }
+    }
     if (!designing() || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = TOOLS.find((q) => q.key === e.key.toLowerCase()); if (t) { setTool(t.id); return; }
     if (e.key === 'Enter' && ui.tool === 'fill' && ui.beds.length) { const beds = ui.beds; ui.beds = []; run([{ op: 'fill', beds, mix: curMix().id }]); }
@@ -442,7 +495,7 @@ export function createDesignUI(ctx) {
   }, true);
   window.addEventListener('keyup', (e) => { if (e.key === ' ') plan.spaceDown = false; });
 
-  return { refresh, setTool, openPanel, openMixEditor, toggleDrawer, setMonth, ui, run };
+  return { refresh, setTool, openPanel, openMixEditor, toggleDrawer, setMonth, setColorBy, ui, run };
 }
 
 function el(tag, props) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) { if (k === 'className') e.className = v; else if (k === 'hidden') e.hidden = v; else if (k === 'id') e.id = v; else e.setAttribute(k, v); } return e; }

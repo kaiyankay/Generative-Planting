@@ -75,8 +75,16 @@ export function generate(asg, env) {
   const trunkM = S.trunkM ?? 0.6;
   const trees = cs._trees || [];
   const fPath = cs.field('field.distance-to-path'), fEdge = cs.field('field.distance-to-edge'), fCan = cs.field('field.canopy');
-  const fWet = S.scenarioWet ? cs.field('hyp.low-ground-wetter') : null;
-  if (S.scenarioWet && !fWet) diag.warnings.push('Hypothetical wetness field is not registered.');
+  // HYPOTHETICAL scenario "lower ground is wetter", relative to THIS space: 1 at its lowest ground, 0 at its highest
+  // (1 m sample over the space, real 3DEP elevation). A design experiment, never soil moisture; below the DEM accuracy
+  // (0.1 m of relief) the space has no gradient and the scenario does nothing.
+  let fWet = null, wetRange = null;
+  if (S.scenarioWet) {
+    let lo = Infinity, hi = -Infinity;
+    for (const q of parts) for (let y = Math.ceil(q.bb[1]); y <= q.bb[3]; y++) for (let x = Math.ceil(q.bb[0]); x <= q.bb[2]; x++) { if (!pointInGeom(q.geom, x, y)) continue; const z = store.sampleElevation(x, y); if (z == null) continue; if (z < lo) lo = z; if (z > hi) hi = z; }
+    if (hi - lo >= 0.1) { wetRange = [r3(lo), r3(hi)]; fWet = { id: 'hyp.low-ground-wetter (relative to this space)' }; }
+    else diag.warnings.push('Hypothetical wetness: this space has less than 0.1 m of relief (the DEM accuracy), so it has no wet / dry gradient.');
+  }
   const crownRule = mix.rules && mix.rules.crown === 'require-shade-knowledge';
   const needPath = roles.some((r) => r.rules && (r.rules.edge || r.rules.minPathM));
   // ---- exact field values at a position (never the 1 m cell value)
@@ -84,7 +92,7 @@ export function generate(asg, env) {
     const e = { canopy: 0, trunk: Infinity, dPath: null, wet: null };
     for (const t of trees) { const dx = t.x - x, dy = t.y - y; if (Math.abs(dx) > t.r + trunkM || Math.abs(dy) > t.r + trunkM) continue; const d = Math.hypot(dx, dy); if (d < e.trunk) e.trunk = d; if (d <= t.r) e.canopy = 1; }
     if (withPath) e.dPath = cs._sampleField(fPath, x, y, bedId);
-    if (fWet) e.wet = cs._sampleField(fWet, x, y, bedId);
+    if (fWet) { const z = store.sampleElevation(x, y); e.wet = z == null ? null : Math.max(0, Math.min(1, (wetRange[1] - z) / (wetRange[1] - wetRange[0]))); }
     return e;
   };
   const wetClass = (w) => (w == null ? null : w < 1 / 3 ? 'dry' : w < 2 / 3 ? 'moist' : 'wet');
@@ -397,10 +405,10 @@ export function generate(asg, env) {
     diag.fields.unshift({ field: 'field.elevation', use: 'z of every plant: bilinear DEM at the plant position (display exaggeration never used)' });
     if (trees.length) diag.fields.push({ field: 'field.canopy', use: `existing tree positions: plants keep ${trunkM} m from crown centres${crownRule ? '; under crowns only species with applicable shade knowledge' : ''}` });
     if (needPath) diag.fields.push({ field: 'field.distance-to-path', use: 'role rules (edge preference / keep off the path)' });
-    if (fWet) diag.fields.push({ field: 'hyp.low-ground-wetter', use: 'HYPOTHETICAL scenario: species placed by the hydrology zone printed on the meadow lists', hypothetical: true });
+    if (fWet) diag.fields.push({ field: 'hyp.low-ground-wetter', use: `HYPOTHETICAL scenario relative to this space (z ${wetRange[0]}–${wetRange[1]} m, 3DEP): lowest third wet, middle moist, highest third dry; species placed by the hydrology zone printed on the meadow lists`, hypothetical: true });
     if (diag._roleShift) { diag.rules.push({ rule: 'role-preference', label: 'Roles shifted by a site rule', effect: `${diag._roleShift} cell${diag._roleShift === 1 ? '' : 's'} took another role than without the rule` }); delete diag._roleShift; }
     if (crownRule) diag.rules.push({ rule: 'crown-shade-knowledge', label: 'Under tree crowns: shade knowledge required', basis: mix.rules.crownBasis, field: 'field.canopy', effect: `${can} plants under crowns; ${diag.unplanted.crown || 0} positions left unplanted` });
-    if (fWet) { const sw = Object.entries(diag.substitutions).filter(([k]) => k.endsWith('|wet')).reduce((a, [, v]) => a + v, 0); diag.rules.push({ rule: 'hyp-wetness', label: 'Hypothetical: lower ground is wetter', basis: 'hydrology zone per species, official meadow lists (S-OGD-MEADOW); the wetness field itself is NOT site data', field: 'hyp.low-ground-wetter', hypothetical: true, effect: `${sw} same-role substitutions, ${diag.unplanted.wet || 0} positions unplanted` }); }
+    if (fWet) { const sw = Object.entries(diag.substitutions).filter(([k]) => k.endsWith('|wet')).reduce((a, [, v]) => a + v, 0); diag.rules.push({ rule: 'hyp-wetness', label: 'Hypothetical: lower ground is wetter', basis: `hydrology zone per species, official meadow lists (S-OGD-MEADOW); wetness = relative elevation within the space (${wetRange ? wetRange.join('–') + ' m' : '—'}), NOT site data`, field: 'hyp.low-ground-wetter', hypothetical: true, effect: `${sw} same-role substitutions, ${diag.unplanted.wet || 0} positions unplanted` }); }
     const cell = s0 * s0 * SQ3; diag.unplantedAreaM2 = {}; for (const [k, v] of Object.entries(diag.unplanted)) diag.unplantedAreaM2[k] = r3(v * cell);
   }
 }
