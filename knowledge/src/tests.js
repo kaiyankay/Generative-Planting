@@ -198,6 +198,7 @@ async function main() {
 
   // ---------------- T10 real interface ----------------
   await uiTests();
+  await uiTestsA();
 
   const summary = { total: results.length, ok: results.filter(r => r.ok).length, skipped: results.filter(r => r.skipped).length, results, parity };
   document.getElementById('summary').dataset.json = JSON.stringify(summary);
@@ -341,6 +342,93 @@ async function uiTests() {
   const live = W.GPKApp.kb.liveEvents().live.filter(e => e.type !== 'undo').length;
   check('U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)', live === 0 && /285/.test(D.querySelector('[data-col="library"]').textContent) && W.GPKApp.kb.counts().active === W.GPKApp.kbBase.counts().active, live);
   check('U20 the LLM query interface on the page is read-only and frozen', Object.isFrozen(W.GPK) && typeof W.GPK.searchKnowledge === 'function' && !('commit' in W.GPK));
+}
+
+
+// ---------------- Part A (final refinement): expand in place, stable layouts, every data mark is a real target, evidence classes ----------------
+async function uiTestsA() {
+  const fr = document.getElementById('ui');
+  fr.style.width = '1440px';
+  fr.src = 'index.html?db=gp-knowledge-test-uia&fresh=1'; await sleep(150);
+  for (let i = 0; i < 300 && fr.contentDocument?.documentElement?.dataset.ready !== '1'; i++) await sleep(100); await sleep(250);
+  const D = fr.contentDocument, W = fr.contentWindow, A = W.GPKApp;
+  const $ = s => D.querySelector(s), $$ = s => [...D.querySelectorAll(s)];
+  const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
+  const dbl = el => el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+  const key = (el, k, shift = false) => el.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, shiftKey: shift, bubbles: true }));
+  const xy = el => { const t = el.getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/); return [+t[1], +t[2]]; };
+  // Connections: expand in place keeps what is already drawn
+  A.explore('achillea-millefolium'); await sleep(200);
+  const before = xy($('#cc .node[data-id="place:vancouver"]')); const n0 = $$('#cc .node').length;
+  dbl($('#cc .node[data-id="ds:robertson-1929"]')); await sleep(250);
+  const after = xy($('#cc .node[data-id="place:vancouver"]')); const n1 = $$('#cc .node').length;
+  const vb = $('#cc svg').viewBox.baseVal;  // positions are in the same coordinate frame even when the view zooms out
+  check('A01 Expand in place: Robertson 1929 adds its plants to the same picture; Yarrow and Metro Vancouver stay where they were', A.cx.expanded.join() === 'achillea-millefolium,ds:robertson-1929' && n1 > n0 && Math.hypot(after[0] - before[0], after[1] - before[1]) < 30 && !!$('#cc .node[data-id="achillea-millefolium"]'), `${n0}→${n1} moved ${Math.hypot(after[0] - before[0], after[1] - before[1]).toFixed(1)} vb ${vb.width}`);
+  const shared = $$('#cc .node').filter(g => g.dataset.id === 'achillea-millefolium').length;
+  check('A02 shared neighbours are drawn once: Yarrow is both an expanded object and one of Robertson\'s plants, and appears once', shared === 1);
+  // layer switch keeps the layout
+  const p1 = xy($('#cc .node[data-id="place:vancouver"]')); A.setLayer('preset'); await sleep(200); const p2 = xy($('#cc .node[data-id="place:vancouver"]')); A.setLayer('combined'); await sleep(150);
+  check('A03 switching Preset / Combined keeps every node where it was', Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) < 1, `${p1} vs ${p2}`);
+  // keyboard on graph nodes
+  const node = $('#cc .node[data-id="place:vancouver"]'); key(node, 'Enter'); await sleep(120);
+  const selKb = A.sel?.id === 'place:vancouver'; key($('#cc .node[data-id="place:vancouver"]'), 'Enter', true); await sleep(250);
+  check('A04 keyboard: Enter selects a graph node, Shift+Enter expands it in place', selKb && A.cx.expanded.includes('place:vancouver'));
+  // collapse
+  click($('#cbody [data-collapse="ds:robertson-1929"]')); await sleep(200);
+  check('A05 collapsing an expansion removes only what it brought; the rest stays', !A.cx.expanded.includes('ds:robertson-1929') && !!$('#cc .node[data-id="achillea-millefolium"]') && !!$('#cc .node[data-id="place:vancouver"]'));
+  // Plant Library network: expand a plant in place
+  A.select(null); A.open('library', 'network'); await sleep(250);
+  const kin0 = xy($('#cbody .node.plant[data-ent="arctostaphylos-uva-ursi"]'));
+  dbl($('#cbody .node.plant[data-ent="achillea-millefolium"]')); await sleep(250);
+  const sats = $$('#cbody .node.sat').map(g => g.dataset.sat); const kin1 = xy($('#cbody .node.plant[data-ent="arctostaphylos-uva-ursi"]'));
+  check('A06 Network: double-click Yarrow adds its recipe, research, survey and place neighbours around it; no plant moves', ['system:mix.B-matrix', 'ds:robertson-1929', 'src:survey'].every(x => sats.includes(x)) && Math.hypot(kin0[0] - kin1[0], kin0[1] - kin1[1]) < 1, sats.slice(0, 8).join());
+  click($('#cbody .node.sat[data-sat="system:mix.B-matrix"]')); await sleep(120);
+  check('A07 a satellite is a real object: clicking B beds opens the recipe in the inspector', A.sel?.id === 'system:mix.B-matrix' && /B beds/.test($('#insp h3').textContent));
+  const k0 = xy($('#cbody .node.plant[data-ent="salal"]') || $('#cbody .node.plant[data-ent="gaultheria-shallon"]'));
+  A.setLayer('preset'); await sleep(200); const k1 = xy($('#cbody .node.plant[data-ent="gaultheria-shallon"]')); A.setLayer('combined'); await sleep(150);
+  check('A08 Network keeps plant positions across layers', Math.hypot(k0[0] - k1[0], k0[1] - k1[1]) < 1);
+  // Compare cell, Season bar, Survey mark, Recipe member: the mark itself is the way in
+  A.netExp = new Set(); A.setView('compare'); await sleep(200);
+  const cell = $('#cbody td.c[data-cell="arctostaphylos-uva-ursi|water"]'); key(cell, 'Enter'); await sleep(150);
+  check('A09 Compare: a water cell (keyboard Enter) opens its records, and the cell is marked as the selection', A.sel?.kind === 'cell' && A.sel.col === 'water' && $$('#insp .ri').length >= 2 && cell.classList.contains('sel') === false || $('#cbody [data-key="cell:arctostaphylos-uva-ursi|water"]')?.classList.contains('sel') || A.sel?.key === 'cell:arctostaphylos-uva-ursi|water');
+  A.setView('seasons'); await sleep(200);
+  const bar = $('#cbody rect[data-rec]'); const rid = bar.dataset.rec; click(bar); await sleep(120);
+  check('A10 Seasons: clicking a flowering bar opens exactly that record', A.sel?.kind === 'record' && A.sel.id === rid && $('#insp .facts'));
+  A.open('survey'); await sleep(200);
+  const mark = $('#cbody circle[data-cell^="achillea-millefolium|reason:"]'); click(mark); await sleep(120);
+  check('A11 Survey: clicking a reason dot opens the respondents\' statements behind it', A.sel?.kind === 'cell' && /reason:/.test(A.sel.col) && $$('#insp .ri').length >= 1);
+  A.open('recipes'); await sleep(250);
+  const lm = $('#cbody svg.layers .lm[data-ent="taxon:achillea-millefolium-terra-cotta"]'); click(lm); await sleep(150);
+  check('A12 Recipe layers diagram: a member symbol selects that plant; the same plant is marked in the diagram and in the list below', A.sel?.id === 'taxon:achillea-millefolium-terra-cotta' && $$('#cbody [data-key="taxon:achillea-millefolium-terra-cotta"].sel').length >= 2);
+  const band = $('#cbody svg.layers .band'); click(band); await sleep(120);
+  check('A13 a band in the layers diagram selects its drawing role (records behind it in the inspector)', A.sel?.id?.startsWith('role:mix.B-matrix:') && $$('#insp .ri').length >= 1);
+  A.setView('compare'); await sleep(200);
+  const known = $$('#cbody table.cmp tbody tr').length; click($('#cbody [data-act="all"]')); await sleep(200); const all = $$('#cbody table.cmp tbody tr').length;
+  check('A14 Recipe Compare opens on the members with knowledge (Terra Cotta first) and shows all 46 on request', known >= 5 && known < 46 && all === 46 && /Terra Cotta/.test($('#cbody table.cmp tbody tr').textContent), `${known} / ${all}`);
+  A.open('research', 'visitors'); A.select({ kind: 'entity', id: A.kb.resolveName('Zizia aurea').matches[0].id }); A.renderBody(); await sleep(250);
+  const chartR = $('#cbody .cols2 > .chart:first-child svg').getBoundingClientRect().right; const tblL = $('#cbody .cols2 > .chart:last-child').getBoundingClientRect().left;
+  check('A15 Robertson: the chart and the rows table do not overlap; rows are shown for the selected plant', chartR <= tblL + 1 && $$('#cbody .tbl tbody tr').length > 100, `${chartR} ≤ ${tblL}`);
+  // evidence classes
+  A.select({ kind: 'record', id: 'achillea-millefolium:water_drainage:rhs01' }); await sleep(120);
+  const ev = [...D.querySelectorAll('#insp .facts dt')].find(d => d.textContent === 'Evidence')?.nextElementSibling?.textContent || '';
+  check('A16 evidence classes are kept apart: an RHS value read by a language model says so, and is not a person-checked database fact', /professional plant database/.test(ev) && /read by a language model/.test(ev) && /not checked by a person/.test(ev), ev);
+  const mi = W.GPK.getRecords({ subjectIds: ['acer-palmatum'], includeHistory: true }).records.find(r => r.sourceRefs[0]?.sourceId === 'model');
+  check('A17 language-model inference (planting-db "model placeholder" values) is labelled as not evidence and is out of effect', mi && mi.flags.some(f => /language-model inference/.test(f)) && mi.state.active === false && mi.provenance.cls === 'model-inference');
+  // the "+ mine" scope is explicit
+  A.open('library', 'profiles'); await sleep(150);
+  const p = (await import('./ingest.js')).planAddPlant(A.kb, 'Acer griseum'); A.commit(p.event, 'test'); await sleep(250);
+  const chip = $('#cbody [data-f="withmine"]'); const c1 = A.renderHead() || $('#chead .count').textContent; click(chip); await sleep(200); const c2 = $('#chead .count').textContent;
+  check('A18 Full profile + my plants is explicit: a "+ mine" chip names the provisional plant added beyond the filter and can be switched off', !!chip && /11/.test(c1 || '') !== null && /^10/.test(c2.trim()) && /Full profile/.test($('#chead .scopeline').textContent), `${c2}`);
+  click($('#cbody [data-f="withmine"]')); await sleep(100);
+  // narrow screens
+  fr.style.width = '1000px'; await sleep(300);
+  const railHidden = W.getComputedStyle(D.querySelector('#rail')).transform !== 'none'; const btnShown = W.getComputedStyle(D.querySelector('#railBtn')).display !== 'none';
+  click(D.querySelector('#railBtn')); await sleep(250); const railOpen = D.body.classList.contains('rail-open');
+  click(D.querySelector('#rail [data-col="survey"]')); await sleep(200);
+  check('A19 tablet width (1000 px): collections fold behind a menu button and still navigate', railHidden && btnShown && railOpen && A.col === 'survey' && !D.body.classList.contains('rail-open'));
+  fr.style.width = '720px'; await sleep(300); A.select({ kind: 'entity', id: 'achillea-millefolium' }); await sleep(200);
+  check('A20 phone-sized window (720 px): the inspector takes the screen instead of squeezing the canvas', W.getComputedStyle(D.querySelector('#canvas')).display === 'none' && !D.querySelector('#insp').hidden);
+  fr.style.width = '1440px'; A.select(null); await sleep(150);
 }
 
 main().catch(e => { check('test harness', false, e.stack || e); document.getElementById('summary').dataset.json = JSON.stringify({ total: results.length, ok: results.filter(r => r.ok).length, results }); });

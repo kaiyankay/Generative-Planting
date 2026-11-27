@@ -48,6 +48,20 @@ export function newId(prefix) {
 }
 export function slug(s) { return fold(s).replace(/×/g, 'x').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
+// ---------- provenance: who produced a record's value, separately from where it was published ----------
+// Mirrored in tools/knowledge/kq.py (provenance) — keep in step.
+//   cls: personal · model-inference (a language model, no source) · source (a published source)
+//   extractedBy: 'language model' (planting-db T5 assisted extraction) · 'script' (structured data converted by a tool) · 'person' · null
+//   humanChecked: evidenceStatus === 'verified'
+export function provenance(r, sources) {
+  if (r.origin === 'user') return { cls: 'personal', extractedBy: 'person', humanChecked: false };
+  const src = sources.get(r.sourceRefs?.[0]?.sourceId);
+  if (src?.type === 'model') return { cls: 'model-inference', extractedBy: 'language model', humanChecked: false, sourceType: 'model' };
+  const rb = String(r.legacy?.fields?.recorded_by || '');
+  const extractedBy = /^claude/i.test(rb) ? 'language model' : /\.py\b|export/i.test(rb) ? 'script' : rb ? 'person' : null;
+  return { cls: 'source', sourceType: src?.type || null, extractedBy, humanChecked: r.evidenceStatus === 'verified' };
+}
+
 // ---------- the knowledge base ----------
 export class KB {
   constructor(seed, speciesMap = null) {
@@ -409,7 +423,10 @@ export class KB {
     if (r.origin === 'user') flags.push('personal knowledge (designer-provided; not externally verified)');
     if (['selection_reason', 'practitioner_note', 'preference', 'practice'].includes(r.knowledgeKind)) flags.push('experience or preference — use as a lead, not as a measured trait');
     if (r.extraction === 'not_run') flags.push('free text; no extraction was run');
-    if (r.evidenceStatus === 'unverified') flags.push('unverified in source database');
+    const pv = provenance(r, S.sources); o.provenance = pv;
+    if (pv.cls === 'model-inference') flags.push('language-model inference with no external source — not evidence');
+    else if (pv.extractedBy === 'language model' && !pv.humanChecked) flags.push('values read from the source by a language model; not checked by a person');
+    else if (r.evidenceStatus === 'unverified') flags.push('not checked by a person against the source');
     if (r.taxonMatch && !r.taxonMatch.checked) flags.push('historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence');
     if (this.aiChecks[r.id]) o.aiSourceCheck = { ...this.aiChecks[r.id], note: 'an AI read the cited source; this is not human verification' };
     o.flags = flags;

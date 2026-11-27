@@ -11,7 +11,15 @@ export function bindCommon(host, app, extra = {}) {
     if (t.dataset.src) { app.select({ kind: 'source', id: t.dataset.src }); return; }
     if (t.dataset.ent) app.select({ kind: 'entity', id: t.dataset.ent });
   };
-  host.ondblclick = ev => { const t = ev.target.closest('[data-ent]'); if (t && host.contains(t)) app.explore(t.dataset.ent); };
+  host.ondblclick = ev => { const t = ev.target.closest('[data-ent]'); if (t && host.contains(t) && !t.closest('svg.net')) app.explore(t.dataset.ent); };
+  host.onkeydown = ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const t = ev.target.closest('[data-explore],[data-cell],[data-rec],[data-ent],[data-src],[data-act]');
+    if (!t || !host.contains(t) || t.tagName === 'BUTTON' || t.closest('svg.net')) return;
+    ev.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
+  // make the non-button targets reachable from the keyboard
+  host.querySelectorAll('td[data-cell], [data-rec]:not(button):not(a), g[data-ent], tr[data-key] .tx, rect[data-rec], circle[data-cell], path[data-rec]').forEach(el => { if (!el.hasAttribute('tabindex')) { el.setAttribute('tabindex', '0'); if (!el.getAttribute('role')) el.setAttribute('role', 'button'); } });
 }
 
 /** Deterministic pseudo-random in [0,1) from a string (layouts never reshuffle between renders). */

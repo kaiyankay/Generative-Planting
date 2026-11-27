@@ -3,6 +3,7 @@
 import * as A from './analysis.js';
 import { esc, sci, plantVisual, recItem, recMarks, mark, monthStrip, trim, icon, fmtTime, kindLabel, DIA } from './ui.js';
 import { makeRevision } from './ingest.js';
+import { provenance } from './kb.js';
 import { cellRecords, COLS } from './views/compare.js';
 import { NOTE_KINDS } from './ingest.js';
 
@@ -171,7 +172,7 @@ export class Inspector {
       <dt>Place</dt><dd>${placeName ? esc(placeName) : '<span class="dim">not stated</span>'}</dd>
       ${r.context?.time?.length ? `<dt>Time</dt><dd>${esc(r.context.time.join(', ').replace(/month:(\d+)/g, (m, x) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][x - 1]))}</dd>` : ''}
       <dt>Applies to</dt><dd>${esc(r.context?.text || r.context?.scope || '—')}</dd>
-      <dt>Evidence</dt><dd>${esc(r.evidenceStatus || '—')}</dd>
+      <dt>Evidence</dt><dd>${evidenceLine(r, kb, this.app.kb.aiChecks[id])}</dd>
       ${r.respondsTo && !r.revises ? `<dt>Answers</dt><dd><button class="btn small" data-rec="${esc(r.respondsTo)}">preset record</button></dd>` : ''}
       ${r.why ? `<dt>Why</dt><dd>${esc(r.why)}</dd>` : ''}</dl></div>`;
     if (r.taxonMatch) b += `<p class="note">Name matched by spelling only; taxonomy not checked.</p>`;
@@ -276,4 +277,20 @@ function details(obj) {
   const rows = Object.entries(obj).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length));
   if (!rows.length) return '';
   return `<details class="details"><summary>Details</summary><dl class="facts" style="grid-template-columns:110px 1fr;margin-top:6px">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${/id$|ref$|Ref$/.test(k) ? 'mono' : ''}" style="word-break:break-word">${Array.isArray(v) ? v.map(esc).join('<br>') : esc(v)}</dd>`).join('')}</dl></details>`;
+}
+
+const SRC_TYPE = { database: 'professional plant database', municipal: 'municipal data', practitioner: 'designer survey', literature: 'literature', 'spatial-model source': 'plan drawings', 'user dataset': 'your imported table' };
+const AI_RESULT = { supported_by_source: 'supported', partially_supported: 'partly supported', conflicting_evidence: 'conflicting' };
+/** Evidence class in words: what kind of source, who read the value, whether a person checked it — never merged into one score. */
+function evidenceLine(r, kb, ai) {
+  const pv = provenance(r, kb.state.sources);
+  if (pv.cls === 'personal') return 'your knowledge — not externally checked';
+  if (pv.cls === 'model-inference') return '<span class="mk mk-model">language-model inference</span> — no external source; not evidence';
+  const parts = [esc(SRC_TYPE[pv.sourceType] || pv.sourceType || 'source')];
+  if (pv.extractedBy === 'language model') parts.push('<span class="mk mk-read">value read by a language model</span>');
+  else if (pv.extractedBy === 'script') parts.push('converted by a script');
+  parts.push(pv.humanChecked ? 'checked by a person' : 'not checked by a person');
+  if (ai) parts.push(`AI re-read the page: ${esc(AI_RESULT[ai.result] || ai.result)} <span class="dim">(not verification)</span>`);
+  if (r.taxonMatch && !r.taxonMatch.checked) parts.push('name match only');
+  return parts.join(' · ');
 }

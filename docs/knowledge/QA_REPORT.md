@@ -1,5 +1,13 @@
 # QA report — Phase 02A.1 Knowledge Workspace (and Phase 02A)
 
+## Part A — final refinement (2026-11-27)
+
+| Suite | Result |
+|---|---|
+| `tools/knowledge/test_seed.py` | **31/31** |
+| `tools/knowledge/run_knowledge_tests.py` — T01–T12, D01–D23, U01–U20 and the new **A01–A20** (expand in place, stable positions across layers, network satellites, compare cell / season bar / survey dot / recipe member / layer band as real targets, keyboard Enter / Shift+Enter, recipe compare default, Robertson layout, evidence classes, “+ mine” scope, tablet and phone widths) | **112/112** + `kq.py` parity identical |
+| Impeccable detector (v4.11.1, engine 0.1.31) on the changed UI files | **0 findings** |
+
 ## Phase 02A.1 run (2026-11-26, same branch)
 
 | Suite | Command | Result | Log |

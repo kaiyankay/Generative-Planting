@@ -163,13 +163,16 @@ class KB:
         if r.get("origin") == "user": flags.append("personal knowledge (designer-provided; not externally verified)")
         if r.get("knowledgeKind") in ("selection_reason", "practitioner_note", "preference", "practice"): flags.append("experience or preference — use as a lead, not as a measured trait")
         if r.get("extraction") == "not_run": flags.append("free text; no extraction was run")
-        if r.get("evidenceStatus") == "unverified": flags.append("unverified in source database")
+        pv = provenance(r, self.sources)
+        if pv["cls"] == "model-inference": flags.append("language-model inference with no external source — not evidence")
+        elif pv["extractedBy"] == "language model" and not pv["humanChecked"]: flags.append("values read from the source by a language model; not checked by a person")
+        elif r.get("evidenceStatus") == "unverified": flags.append("not checked by a person against the source")
         if r.get("taxonMatch") and not r["taxonMatch"].get("checked"): flags.append("historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence")
         o = {"recordId": r["id"], "subjects": [{"id": s, "name": self.label(s)} for s in r["subjects"]], "objects": [{"id": s, "name": self.label(s)} for s in r.get("objects") or []],
              "predicate": r["predicate"], "value": r.get("value"), "statement": r.get("statement"), "quote": r.get("quote"), "context": r.get("context"), "concepts": r.get("concepts") or [],
              "sourceRefs": [dict(s, sourceName=(self.sources.get(s["sourceId"]) or {}).get("name") or s["sourceId"]) for s in r.get("sourceRefs") or []],
              "origin": r.get("origin"), "knowledgeKind": r.get("knowledgeKind"), "evidenceStatus": r.get("evidenceStatus"), "verificationScope": r.get("verificationScope"),
-             "state": r["_eff"], "revises": r.get("revises"), "supersededBy": self.superseded.get(r["id"]), "flags": flags}
+             "state": r["_eff"], "revises": r.get("revises"), "supersededBy": self.superseded.get(r["id"]), "flags": flags, "provenance": pv}
         ai = (self.seed.get("aiChecks") or {}).get(r["id"])
         if ai: o["aiSourceCheck"] = dict(ai, note="an AI read the cited source; this is not human verification")
         return o
@@ -214,6 +217,16 @@ class KB:
         plants = [e for e in ents if e["type"] in ("plant", "cultivar")] or ents
         st = "exact" if len(plants) == 1 else "ambiguous" if plants else "none"
         return {"query": name, "status": st, "matches": [{"id": e["id"], "name": e["name"], "type": e["type"], "status": e.get("status")} for e in plants]}
+
+
+def provenance(r, sources):   # mirrors provenance() in knowledge/src/kb.js
+    import re as _re
+    if r.get("origin") == "user": return {"cls": "personal", "extractedBy": "person", "humanChecked": False}
+    src = sources.get(((r.get("sourceRefs") or [{}])[0] or {}).get("sourceId")) or {}
+    if src.get("type") == "model": return {"cls": "model-inference", "extractedBy": "language model", "humanChecked": False, "sourceType": "model"}
+    rb = str(((r.get("legacy") or {}).get("fields") or {}).get("recorded_by") or "")
+    by = "language model" if _re.match(r"claude", rb, _re.I) else "script" if _re.search(r"\.py\b|export", rb, _re.I) else ("person" if rb else None)
+    return {"cls": "source", "sourceType": src.get("type"), "extractedBy": by, "humanChecked": r.get("evidenceStatus") == "verified"}
 
 
 PLACE_NOTE = {"same": "same place as the project", "within": "recorded inside the project region", "broader": "recorded for a larger region that contains the project place",

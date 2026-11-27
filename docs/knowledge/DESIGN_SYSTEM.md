@@ -81,3 +81,15 @@ Kay's direction: *avoid unnecessary secondary labels and descriptions; let the l
 - **Layer shown by the frame.** My knowledge colours the canvas header rule terracotta; no explanatory banner.
 - **Craft floor fixes.** Drawn diamond instead of a text glyph; no coloured left borders on notes or selected items; no hero-metric number row; no repeating-gradient stripes; themed selection, caret and scrollbars; tabular numerals; secondary grey raised to AA contrast.
 - **One count for “mine”.** Rail, layer switch and Personal knowledge all count your live changes.
+
+## 9 · Final refinement (Part A, after Kay's review)
+
+The distill rules in §8 are **not** hard rules for scientific visualisation. Restored, kept short:
+
+- **Scope line** under each title (what is in view, how many, which unit): e.g. “Full profile + 1 of mine — 10 species (1 provisional) · 645 knowledge records (not observations)”.
+- **Keys that are always visible** — never hover-only: network (line width = independent sources, dashed = listed together, area = computed group, my knowledge, Preset-only ghosts), Connections (line styles and shapes), Compare (a drawn key for height, light, water, months, survey dots, Robertson bars, species-only), Profiles (the coverage strip with its eleven labels and fill meanings), Seasons, Survey dots, Curated databases, Robertson, recipe glyphs (type and ink).
+- **Units in table headers** (m, respondents, insect taxa, my records, observations as reported, trees in the inventory).
+- **Evidence classes** in words in the inspector and as marks: professional database · value read by a language model (planting-db T5) · not checked by a person / checked by a person · AI re-read the page (not verification); **language-model inference** (planting-db “model placeholder”) is its own class, never evidence.
+- **Counts say what they count**: taxa, knowledge records, respondents, statements, observations (as the source reports), trees — never mixed.
+
+Graph conventions added: **expand in place** (a dotted outer ring marks an expanded plant; satellites = an object's recipes, research, survey, places and notes; nodes already placed never move; each picture keeps its own frame and scales with the canvas); **ghost links** (dashed, ink-4) = in the Preset but replaced or left out in your knowledge. **Functional layers diagram** for recipes: one band per drawing role in the plan legend's order, a ground line before bulbs, one symbol per member; schematic — spacing and band height carry no height, density, function or position. **Keyboard**: every data mark (node, cell, bar, dot, member, band) is focusable; Enter selects, Shift+Enter expands in place. **Narrow screens**: ≤1280 px tighter; ≤1024 px collections behind a menu button; ≤760 px the inspector takes the screen.

@@ -56,6 +56,48 @@ python3 -I tools/knowledge/before_after.py
 python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 ```
 
+## Part A — 最终调整（2026-11-27，Kay 审查后）
+
+保留视觉方向、三栏布局、插画、字体，以及 Preset / My knowledge / Combined。不做全局重构，也没有增加新的工具或页面。
+
+**说明与图例**
+- 恢复必要的范围说明、单位、方法说明和图例，但不恢复长段说明：
+  - 每个标题下一行范围说明；
+  - 表头标注单位；
+  - 各图常驻的简短图例：网络、Connections、Compare、Profiles 的覆盖条、Seasons、Survey 的圆点、Curated databases、Robertson、组合符号。
+- 不需要悬停就能看懂图表。
+- 计数统一写明单位：知识记录、受访者、陈述、观测（按来源报告），不再混用。
+
+**证据分级**
+- planting-db 中 508 条值由 Claude 从数据库页面读取（T5），现在标为「值由语言模型读取 · 未经人工核对」。
+- 10 条「model placeholder」标为「语言模型推断，没有外部来源，不是证据」。
+- AI 复读来源（534 条）单独标注「不等于核对」。
+- 检索接口返回同样的 `provenance` 字段和提示，JS 与 Python 一致。
+
+**Expand in place**
+- Connections 中双击（或 Shift+Enter、或再次点击已选中的对象）会在当前图中加入它的真实邻居，已有节点保持原位。
+- 共同的邻居只画一次，跨集合的连线会自然出现。可以单独收起某次展开，或只保留最后一次。
+- Plant Library 网络中双击植物，会把它的组合、研究、问卷、地点和笔记加在它周围；共享属性网络不变。
+- 每张图有固定的版面：画布尺寸变化（如 Inspector 打开）只会缩放，不会重排。切换 Preset / My knowledge / Combined 时位置不变。被替换或停用的 Preset 关系以虚线幽灵线显示。
+
+**专业可视化修正**
+- Recipe Compare 默认只显示有知识的成员，按已记录的知识量排序；一键可看全部 46 个。
+- Robertson 柱图与原始数据表不再重叠。
+- Full profile 筛选外的「我的植物」改为显式的「+ mine」标签，可以关闭。
+- 种植组合新增「Layers in the plan legend」图解：
+  - 按图例中绘图角色的顺序排列，球根在地面线以下；
+  - 每个成员一个符号，可以点选，点选每一层可查看对应的绘图角色；
+  - 明确说明不表示高度、密度、功能或位置。
+
+**交互**
+- 节点、单元格、花期条、问卷圆点、组合成员和图层都可以用键盘聚焦；Enter 选中，Shift+Enter 展开。
+- 窄屏适配：
+  - ≤1280px 收紧间距；
+  - ≤1024px 集合列表收进菜单按钮；
+  - ≤760px Inspector 占满屏幕。
+
+**测试**：新增 A01–A20，共 112/112 通过，Python parity 一致。
+
 ## 精简（Impeccable distill，2026-11-26）
 
 按「去掉不必要的次级标签和说明，让布局本身表达」调整。使用 Impeccable 4.8.0 的 `distill` 流程和 craft floor 规则；改动后运行它的检测器，0 条问题。

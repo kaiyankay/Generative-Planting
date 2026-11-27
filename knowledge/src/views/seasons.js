@@ -8,7 +8,7 @@ export function seasonsView(app, ids, { title = 'Flowering by source and place',
   const withData = []; const without = [];
   for (const id of ids) { const f = A.floweringOf(kb, id); (f.rows.length ? withData : without).push({ id, ...f }); }
   const W = 420; const cw = W / 12; const lh = 15;
-  let h = `<div class="pad"><div class="chart">`;
+  let h = `<div class="pad"><div class="ckey" style="padding:0 0 10px"><span><svg class="mini" width="26" height="9"><rect x="0" y="0" width="26" height="9" fill="var(--botanic)"/></svg> months one record lists for flowering, at the place it describes</span><span><svg class="mini" width="26" height="9"><rect x=".5" y=".5" width="25" height="8" fill="none" stroke="var(--botanic)" stroke-dasharray="2 1.5"/></svg> known only for the species</span><span><svg class="mini" width="26" height="9"><rect x="0" y="0" width="26" height="9" fill="var(--mine)"/></svg> mine</span><span class="dim">rows are never merged · n = annotated iNaturalist observations</span></div><div class="chart">`;
   h += `<div style="display:grid;grid-template-columns:230px ${W + 330}px;align-items:end;border-bottom:1px solid var(--ink);padding-bottom:4px"><span></span><svg width="${W + 330}" height="14">${MONTHS.map((m, i) => `<text class="ax" x="${i * cw + cw / 2}" y="11" text-anchor="middle">${m}</text>`).join('')}</svg></div>`;
   for (const p of withData) {
     const e = kb.state.entities.get(p.id);

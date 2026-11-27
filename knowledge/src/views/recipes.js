@@ -1,7 +1,7 @@
 // Planting recipes: a recipe's real members, drawn by the roles of its plan legend (emergent, group, matrix, bulbs …).
 // Strata are the legend's drawing roles in their documented order — not heights, densities or ecological functions.
 import * as A from '../analysis.js';
-import { esc, sci, glyph, plantVisual, fmtN, mark, DIA } from '../ui.js';
+import { esc, sci, glyph, plantVisual, fmtN, mark, DIA, trim } from '../ui.js';
 import { bindCommon } from './common.js';
 import { compareTable } from './compare.js';
 import { seasonsView } from './seasons.js';
@@ -21,7 +21,15 @@ export function render(host, app) {
   if (!c) { host.innerHTML = '<div class="empty">Choose a recipe on the left.</div>'; return; }
   if (!c.members.length) { host.innerHTML = `<div class="empty">No legend entries for this recipe in the plan.</div>`; return; }
   const roleOf = id => c.roles.filter(R => R.members.some(m => m.id === id)).map(R => R.role).join(', ');
-  if (app.view === 'compare') host.innerHTML = `<div class="pad" style="padding-top:4px">${compareTable(app, c.members, { roleOf })}</div>`;
+  if (app.view === 'compare') {
+    // members with knowledge beyond their plan role first; the rest one click away
+    const kn = id => { const r = A.compareRow(kb, id); const v = [r.own, r.viaSpecies].filter(Boolean); return v.reduce((a, x) => a + (x.heights.length ? 1 : 0) + (x.water.length ? 1 : 0) + (Object.keys(x.light).length ? 1 : 0) + (x.months.some(Boolean) ? 1 : 0) + (x.respondents ? 1 : 0) + (x.robertson ? 1 : 0), 0) + r.mine; };
+    const scored = c.members.map(id => [id, kn(id)]).sort((a, b) => b[1] - a[1]);
+    const withK = scored.filter(x => x[1] > 0).map(x => x[0]); const all = app._recipeAll;
+    host.innerHTML = `<div class="fbar"><span class="choice" role="radiogroup"><button role="radio" data-act="known" aria-checked="${!all}">With knowledge ${withK.length}</button><button role="radio" data-act="all" aria-checked="${!!all}">All members ${c.members.length}</button></span><span class="dim">ordered by how much is recorded</span></div><div class="pad" style="padding-top:4px">${compareTable(app, all ? scored.map(x => x[0]) : withK, { roleOf })}</div>`;
+    bindCommon(host, app, { known: () => { app._recipeAll = false; app.renderBody(); }, all: () => { app._recipeAll = true; app.renderBody(); } });
+    return;
+  }
   else if (app.view === 'seasons') host.innerHTML = seasonsView(app, c.members);
   else host.innerHTML = composition(app, kb, c);
   bindCommon(host, app);
@@ -32,7 +40,8 @@ function composition(app, kb, c) {
   const known = k => members.filter(f => (f.coverage.direct[k] || 0) > 0).length;
   const via = k => members.filter(f => !(f.coverage.direct[k]) && (f.coverage.via[k] || 0) > 0).length;
   let firstBulb = true;
-  let h = `<div class="pad"><div class="comp">`;
+  let h = `<div class="pad">${layersDiagram(app, kb, c)}<div class="ckey" style="padding:10px 0 16px">${['forb', 'grass', 'sedge', 'bulb', 'shrub', 'tree', 'fern'].map(t => `<span>${glyph(t, 16)} ${t}</span>`).join('')}<span class="dim">symbol = plant type from the plan's species list</span>
+    <span><span class="inkrow"><i class="k0"></i><i class="k1"></i><i class="k2"></i><i class="k3"></i></span> ink = kinds of knowledge recorded (profile, flowering, survey, Robertson): none → three or more</span><span>${DIA} mine</span></div><div class="comp">`;
   for (const R of c.roles) {
     const isBulb = R.role.startsWith('bulb'); const gl = isBulb && firstBulb; if (isBulb) firstBulb = false;
     h += `<div class="stratum ${FIELD.has(R.role) ? 'field' : ''} ${gl ? 'ground-line' : ''}"><div class="rl"><b>${esc(R.role.replace('bulb-', 'bulbs · '))}</b><span class="num">${R.members.length}</span></div><div class="mem">`;
@@ -70,4 +79,31 @@ function composition(app, kb, c) {
 function short(e) {
   const n = e.name; const m = n.match(/^([A-Z])[a-z]+ ([a-z-]+)(.*)$/);
   return m ? `<i class="sci">${m[1]}. ${esc(m[2])}</i>${esc(m[3]).replace(/&#39;([^&]+)&#39;/, '<br>‘$1’')}` : sci(n);
+}
+
+/** Functional layers of this recipe as its plan legend draws them: one band per drawing role, in the documented order, ground line
+ *  before bulbs, one symbol per member. Schematic: band spacing, symbol spacing and order within a band carry no height, density,
+ *  ecological function or position. Every symbol and band is selectable. */
+function layersDiagram(app, kb, c) {
+  const W = 1000, lh = 40, labW = 150;
+  const roles = c.roles; let y = 8; let gl = null;
+  let s = `<svg class="layers" viewBox="0 0 ${W} ${roles.length * lh + 34}" role="group" aria-label="Layers in the plan legend">`;
+  roles.forEach((R, i) => {
+    if (R.role.startsWith('bulb') && gl === null) { gl = y - 4; }
+    const field = ['matrix', 'meadow'].includes(R.role);
+    const roleId = `role:${c.system.spatialRecipeId}:${R.role}`;
+    s += `<g class="band" data-ent="${esc(roleId)}" data-key="${esc(roleId)}" tabindex="0" role="button" aria-label="${esc(R.role)}: ${R.members.length} taxa">
+      <rect x="${labW}" y="${y}" width="${W - labW}" height="${lh - 6}" class="${field ? 'fieldband' : 'bandbg'}"/>
+      <text x="0" y="${y + 15}" class="bl">${esc(R.role.replace('bulb-', 'bulbs · '))}</text><text x="0" y="${y + 28}" class="bn">${R.members.length} taxa · ${R.legends.length} legend entr${R.legends.length === 1 ? 'y' : 'ies'}</text></g>`;
+    const n = R.members.length; const step = Math.min(44, (W - labW - 20) / Math.max(1, n));
+    R.members.forEach((m, j) => {
+      const e = kb.state.entities.get(m.id); const x = labW + 14 + j * step; const f = A.plantFacts(kb, m.id); const cov = f.coverage;
+      const known = [cov.level === 'full' || (m.species && A.plantFacts(kb, m.species)?.coverage.level === 'full'), m.flowering.rows.length > 0, !!(cov.direct.designers || cov.via.designers), !!m.robertson].filter(Boolean).length;
+      s += `<g class="lm k${Math.min(3, known)} ${m.mine ? 'mine' : ''}" data-ent="${esc(m.id)}" data-key="${esc(m.id)}" transform="translate(${x.toFixed(1)},${y + 4})" tabindex="0" role="button" aria-label="${esc(e.name)} — ${esc(R.role)}"><title>${esc(e.name)} · ${esc(R.role)} · legend ${esc(m.legend)}</title><rect x="-2" y="-2" width="30" height="30" class="hitbox"/>${glyph(e.plantType || 'unknown', 26).replace('<svg ', '<svg x="0" y="0" ')}</g>`;
+    });
+    y += lh;
+  });
+  if (gl !== null) s += `<line x1="0" x2="${W}" y1="${gl}" y2="${gl}" stroke="var(--ink)" stroke-width="1.5"/><text x="${W - 6}" y="${gl + 14}" text-anchor="end" class="bn">ground line — bulbs below</text>`;
+  s += `<text x="0" y="${y + 18}" class="bn">schematic: roles in the order the plan legend lists them; spacing, order and band height are not heights, densities, functions or positions</text></svg>`;
+  return `<div class="chart" style="margin-bottom:6px"><h3>Layers in the plan legend</h3>${s}</div>`;
 }

@@ -41,7 +41,8 @@ export function compareTable(app, ids, { roleOf = null, empty = '' } = {}) {
   const maxH = Math.min(40, Math.max(5, ...rows.flatMap(r => [...(r.own.heights.length ? r.own.heights : r.viaSpecies?.heights || []).map(h => h.max), ...r.own.localH.map(h => h.p90 || h.median)])));
   const maxV = Math.max(1, ...rows.map(r => (r.own.robertson || r.viaSpecies?.robertson)?.taxa || 0));
   const mineOnly = app.mineMode;
-  const head = `<tr><th></th>${COLS.map(([k, l, s]) => `<th>${l}${k === 'height' ? `<small>0 — ${Math.round(maxH)} m</small>` : k === 'flower' ? `<small>${s}</small>` : ''}</th>`).join('')}</tr>`;
+  const UNIT = { height: `m · 0 — ${Math.round(maxH)}`, light: 'sun · part · shade', water: 'dry → wet', flower: 'J F M A M J J A S O N D', native: 'as recorded', designers: 'respondents', visitors: 'insect taxa · lead', recipes: 'Detroit', mine: 'my records' };
+  const head = `<tr><th></th>${COLS.map(([k, l]) => `<th>${l}<small>${UNIT[k]}</small></th>`).join('')}</tr>`;
   const body = rows.map(r => {
     const e = kb.state.entities.get(r.id);
     const v = r.own; const via = r.viaSpecies;
@@ -69,7 +70,20 @@ export function compareTable(app, ids, { roleOf = null, empty = '' } = {}) {
       ${cell('recipes', r.recipes ? `<span class="num">${r.recipes}</span>` : '')}
       ${cell('mine', r.mine ? `<span class="mk mk-mine">${DIA} ${r.mine}</span>` : '')}</tr>`;
   }).join('');
-  return `<table class="cmp"><thead>${head}</thead><tbody>${body || `<tr><td colspan="10" class="dim" style="padding:20px">${empty || 'No plants in this scope.'}</td></tr>`}</tbody></table>`;
+  return `<table class="cmp"><thead>${head}</thead><tbody>${body || `<tr><td colspan="10" class="dim" style="padding:20px">${empty || 'No plants in this scope.'}</td></tr>`}</tbody></table>${compareKey()}`;
+}
+
+/** What each mark means — always visible under the table, drawn with the same marks. */
+export function compareKey() {
+  return `<div class="ckey">
+    <span>${heightBars({ heights: [{ min: 1, max: 4 }], localH: [{ median: 3, p10: 2, p90: 4 }] }, 5, false)} height range per source; ring = Vancouver street-tree median (p10–p90)</span>
+    <span>${lightMarks({ sun: 1, part: 1 }, false)} filled = at least one source says sun / part shade / shade</span>
+    <span>${waterScale([{ c: 'water:average', sources: 1 }, { c: 'water:moist', sources: 3 }], false)} dry · average · moist · wet — larger dot = more sources</span>
+    <span>${monthStrip([0, 0, 0, 1, 2, 3, 3, 1, 0, 0, 0, 0], { w: 60, h: 8 })} months listed for flowering; darker = more sources</span>
+    <span>${dots(2, false)} one dot per survey respondent</span>
+    <span><svg class="mini" width="26" height="9" aria-hidden="true"><rect x=".5" y=".5" width="24" height="8" fill="none" stroke="var(--botanic-ink)" stroke-dasharray="2 1.5"/></svg> Robertson 1929 visitor taxa (presence; name match only)</span>
+    <span><svg class="mini" width="26" height="9" aria-hidden="true"><rect x=".5" y="2" width="24" height="5" fill="none" stroke="var(--botanic)" stroke-dasharray="1.5 1.5"/></svg> dashed / outlined = known only for the species of a cultivar</span>
+    <span class="dim">counts are knowledge records or respondents, never field observations</span></div>`;
 }
 
 function heightBars(v, maxH, via) {

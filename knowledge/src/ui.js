@@ -66,8 +66,14 @@ export const mark = {
   placeholder: () => `<span class="mk mk-cand" title="Legend name that is not a resolvable taxon">placeholder</span>`,
   via: (sp) => `<span class="mk mk-via" title="Known for the species, not for this cultivar">via species${sp ? ' ' + esc(sp) : ''}</span>`,
 };
-export function recMarks(r) {
+export function recMarks(r, sources = null) {
   const out = [];
+  if (sources && r.origin !== 'user') {
+    const src = sources.get(r.sourceRefs?.[0]?.sourceId);
+    if (src?.type === 'model') out.push(`<span class="mk mk-model" title="Written by a language model without an external source; never evidence">model inference</span>`);
+    else if (/^claude/i.test(String(r.legacy?.fields?.recorded_by || '')) && r.evidenceStatus !== 'verified') out.push(`<span class="mk mk-read" title="Values read from the source page by a language model (planting-db T5); not checked by a person">model-read</span>`);
+    else if (r.evidenceStatus === 'verified') out.push(`<span class="mk" title="Checked by a person against the source">checked</span>`);
+  }
   if (r._eff && !r._eff.active) out.push(r._eff.why === 'revised' ? mark.replaced() : r._eff.why === 'excluded' ? mark.excluded() : `<span class="mk mk-excl">${esc(r._eff.why)}</span>`);
   if (r.origin === 'user') out.push(r.revises ? mark.revised() : mark.mine());
   if (r.taxonMatch && !r.taxonMatch.checked) out.push(mark.lead());
@@ -90,6 +96,7 @@ export function monthStrip(counts, { max = null, cls = '', w = 132, h = 10, labe
 export function srcShort(kb, r) {
   const sid = r.sourceRefs?.[0]?.sourceId; if (!sid) return '—';
   if (sid === 'me') return 'me';
+  if (sid === 'model') return 'language model (no source)';
   if (sid.startsWith('survey-r')) return 'designer survey';
   const s = kb.state.sources.get(sid);
   const map = { rhs: 'RHS', mobot: 'Missouri Bot. Garden', usda_plants: 'USDA PLANTS', osu: 'Oregon State Univ.', gpp: 'Great Plant Picks', eflora: 'E-Flora BC', cov_trees: 'Vancouver street trees', inat: 'iNaturalist', iscbc: 'ISC BC', 'robertson-1929': 'Robertson 1929' };
@@ -104,7 +111,7 @@ export function recItem(kb, r, { subject = false, compact = false } = {}) {
     ${subject && subj ? `<div class="ri-sub">${sci(subj)}</div>` : ''}
     ${showV ? `<div class="ri-v">${esc(v)}</div>` : ''}
     ${compact ? '' : `<div class="ri-s">${esc(trim(st, 200))}</div>`}
-    <div class="ri-m"><span>${esc(srcShort(kb, r))}</span>${place ? `<span>${esc(place)}</span>` : ''}${recMarks(r)}</div></div>`;
+    <div class="ri-m"><span>${esc(srcShort(kb, r))}</span>${place ? `<span>${esc(place)}</span>` : ''}${recMarks(r, kb.state.sources)}</div></div>`;
 }
 
 // ---------- icons (1.25 px line) ----------

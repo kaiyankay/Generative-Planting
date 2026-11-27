@@ -85,6 +85,8 @@ class App {
     document.querySelectorAll('#layers button').forEach(b => b.onclick = () => this.setLayer(b.dataset.l));
     $('#btnAdd').onclick = () => this.openAdd();
     $('#btnMore').onclick = () => this.more.open();
+    $('#railBtn').onclick = () => document.body.classList.toggle('rail-open');
+    $('#rail').addEventListener('click', e => { if (e.target.closest('[data-col],[data-sub]')) document.body.classList.remove('rail-open'); });
     const q = $('#q'); const sug = $('#suggest'); let on = -1;
     const pick = (id, kind = 'entity') => { sug.hidden = true; q.value = ''; this.goTo(id, kind); };
     q.oninput = () => {
@@ -124,7 +126,6 @@ class App {
     const changed = col !== this.col;
     this.col = col; this.view = view || (changed ? COLLECTIONS[col].def : this.view);
     if (sub) this.sub = sub;
-    if (this.view !== 'connections') { this.trail = []; }
     if (changed && this.sel && !this.contains(this.sel)) this.sel = null;
     this.render(); this.syncUrl();
   }
@@ -135,9 +136,11 @@ class App {
     if (this.col === 'recipes') return this.sub;
     return DEFAULT_FOCUS[this.col] || 'achillea-millefolium';
   }
-  /** Centre the Connections view on any object (plant, dataset, recipe, place, source, my knowledge). */
-  explore(id) {
-    if (this.view === 'connections' && this.focus && this.focus !== id) this.trail.push(this.focus);
+  /** Explore any object in Connections. From another view this starts a fresh picture; inside Connections it expands in place
+   *  (the object's real neighbours are added; everything already drawn stays where it is). */
+  explore(id, { fresh = false } = {}) {
+    if (fresh || this.view !== 'connections' || !this.cx) { this.cx = { expanded: [id], pos: new Map(), open: new Set() }; this._placed = new Set(); }
+    else if (!this.cx.expanded.includes(id)) this.cx.expanded.push(id);
     this.focus = id; this.view = 'connections';
     const kb = this.kbv(); const ent = kb.state.entities.get(id);
     if (ent || id.startsWith('src:') || id === 'me') this.sel = id === 'me' ? { kind: 'me', id } : id.startsWith('src:') ? { kind: 'source', id } : { kind: 'entity', id };
@@ -188,16 +191,16 @@ class App {
     $('#rail').innerHTML = item('library', 'Plant Library', fmtN(t.total)) + item('survey', 'Designer survey', sv.respondents) + item('research', 'Research', '')
       + item('recipes', 'Planting recipes', rc.length, subs) + item('local', 'Local data', '') + item('personal', 'Personal knowledge', mineN || '');
     $('#rail').querySelectorAll('[data-col]').forEach(b => b.onclick = () => this.open(b.dataset.col));
-    $('#rail').querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { this.sub = b.dataset.sub; if (this.view === 'connections') this.focus = b.dataset.sub; this.sel = null; this.render(); this.syncUrl(); });
+    $('#rail').querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { this.sub = b.dataset.sub; if (this.view === 'connections') { this.focus = b.dataset.sub; this.cx = null; this._placed = new Set(); } this.sel = null; this.render(); this.syncUrl(); });
   }
 
   renderHead() {
     const C = COLLECTIONS[this.col]; const m = C.mod;
     const h = m.head ? m.head(this) : { title: C.title, count: '' };
     const tabs = C.views.length > 1 ? C.views.map(([k, l]) => `<button data-v="${k}" aria-pressed="${this.view === k}">${l}</button>`).join('') + '<span class="sep"></span>' : `<button data-v="${C.views[0][0]}" aria-pressed="${this.view === C.views[0][0]}">${C.views[0][1]}</button><span class="sep"></span>`;
-    $('#chead').innerHTML = `<div class="row1"><h1>${h.title}</h1>${h.count != null && h.count !== '' ? `<span class="count" title="${esc(h.countTitle || '')}">${h.count}</span>` : ''}</div>
+    $('#chead').innerHTML = `<div class="row1"><h1>${h.title}</h1>${h.count != null && h.count !== '' ? `<span class="count" title="${esc(h.countTitle || '')}">${h.count}</span>` : ''}</div>${h.scope ? `<p class="scopeline">${h.scope}</p>` : ''}
       <div class="views" role="group" aria-label="Views">${tabs}<button data-v="connections" aria-pressed="${this.view === 'connections'}">${icon('graph', 14)} Connections</button></div>`;
-    $('#chead').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (b.dataset.v === 'connections') { this.focus = this.focus && this.view === 'connections' ? this.focus : this.defaultFocus(); this.trail = []; } this.setView(b.dataset.v); });
+    $('#chead').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (b.dataset.v === 'connections' && this.view !== 'connections') { this.focus = this.defaultFocus(); this.cx = null; this._placed = new Set(); } this.setView(b.dataset.v); });
   }
 
   renderBody() {

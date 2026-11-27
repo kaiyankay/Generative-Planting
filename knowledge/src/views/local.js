@@ -18,7 +18,7 @@ export function render(host, app) {
     ${L.children.length ? `<span class="dim" style="margin-left:14px;font-size:12px">contains ${L.children.map(c => `<button data-explore="${esc(c.id)}">${esc(c.name)}</button>`).join(', ')}</span>` : ''}</div>`;
   const sn = { cov_trees: 'City of Vancouver street trees', inat: 'iNaturalist', eflora: 'E-Flora BC', iscbc: 'Invasive Species Council of BC', survey: 'Designer survey', me: 'Me', 'mv-water-restrictions': 'Metro Vancouver water restrictions', 'mv-seasonal-lawn-care': 'Metro Vancouver lawn care' };
   const mx = Math.max(...L.bySource.map(x => x[1]));
-  h += `<div style="margin-top:14px;max-width:620px">${L.bySource.map(([k, n]) => `<div style="display:grid;grid-template-columns:260px 1fr 34px;gap:10px;align-items:center;padding:3px 0;${k === 'me' ? 'color:var(--mine-ink)' : ''}"><span>${esc(sn[k] || kb.state.sources.get(k)?.name || k)}</span><span style="height:9px"><span style="display:block;height:9px;width:${(100 * n / mx).toFixed(1)}%;background:${k === 'me' ? 'var(--mine)' : 'var(--botanic)'}"></span></span><span class="num">${n}</span></div>`).join('')}</div>`;
+  h += `<p class="cap" style="margin:12px 0 2px;color:var(--ink-3);font-size:12px">knowledge records within Metro Vancouver, by source</p><div style="max-width:620px">${L.bySource.map(([k, n]) => `<div style="display:grid;grid-template-columns:260px 1fr 34px;gap:10px;align-items:center;padding:3px 0;${k === 'me' ? 'color:var(--mine-ink)' : ''}"><span>${esc(sn[k] || kb.state.sources.get(k)?.name || k)}</span><span style="height:9px"><span style="display:block;height:9px;width:${(100 * n / mx).toFixed(1)}%;background:${k === 'me' ? 'var(--mine)' : 'var(--botanic)'}"></span></span><span class="num">${n}</span></div>`).join('')}</div>`;
   // water calendar
   const per = L.water.find(r => r.value?.kind === 'period');
   const W = 640, cw = W / 12;
@@ -31,7 +31,7 @@ export function render(host, app) {
   const plants = [...L.plants.keys()].filter(id => kb.state.entities.get(id)?.seedSet === 'planting-db-10' || L.plants.get(id).some(r => r.origin === 'user'));
   const col = (id, f) => L.plants.get(id).filter(f);
   h += `<h2 class="section-h">Plants here</h2>
-    <table class="cmp"><thead><tr><th>Plant</th><th>iNaturalist</th><th>Street trees</th><th>E-Flora BC</th><th>Designers</th><th>Flowering</th><th>Mine</th></tr></thead><tbody>`;
+    <table class="cmp"><thead><tr><th>Plant</th><th>iNaturalist<small>observations, as reported</small></th><th>Street trees<small>trees in the City inventory</small></th><th>E-Flora BC<small>knowledge records</small></th><th>Designers<small>statements</small></th><th>Flowering<small>months, iNaturalist annotations</small></th><th>Mine<small>my records</small></th></tr></thead><tbody>`;
   for (const id of plants) {
     const e = kb.state.entities.get(id);
     const inat = col(id, r => r.sourceRefs[0].sourceId === 'inat' && r.value?.data?.licensed_verifiable_observations != null)[0];

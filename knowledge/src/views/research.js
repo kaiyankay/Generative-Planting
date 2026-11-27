@@ -23,25 +23,26 @@ export function render(host, app) {
 }
 
 function visitors(app, kb) {
-  const rob = A.robertson(kb); const mx = Math.max(...rob.map(r => r.taxa)); const W = 360;
+  const rob = A.robertson(kb); const mx = Math.max(...rob.map(r => r.taxa)); const W = 230;
   const sel = app.sel?.kind === 'entity' ? rob.find(r => r.id === app.sel.id) : null;
   const ds = kb.getDataset('ds:robertson-1929');
-  let h = `<div class="pad"><div class="cols2" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)"><div class="chart"><h3>Visitor taxa per plant <span class="mk mk-lead" style="font-weight:400">name match only</span></h3>
-    <svg width="${W + 250}" height="${rob.length * 18 + 30}"><g class="grid">${[0, .25, .5, .75, 1].map(t => `<line x1="${210 + W * t}" x2="${210 + W * t}" y1="0" y2="${rob.length * 18}"/><text class="ax" x="${210 + W * t}" y="${rob.length * 18 + 14}" text-anchor="middle">${Math.round(mx * t)}</text>`).join('')}</g>
-    ${rob.map((r, i) => `<g class="row ${sel?.id === r.id ? 'sel' : ''}" data-ent="${esc(r.id)}" data-key="${esc(r.id)}"><rect class="bg" x="0" y="${i * 18}" width="${W + 250}" height="18"/><text x="0" y="${i * 18 + 13}" font-style="italic">${esc(trim(r.name, 30))}</text>
+  let h = `<div class="pad"><div class="cols2" style="grid-template-columns:minmax(0,470px) minmax(0,1fr);gap:0 36px"><div class="chart" style="min-width:0"><h3>Visitor taxa per plant <span class="mk mk-lead" style="font-weight:400">name match only</span></h3>
+    <p class="cap">insect taxa Robertson listed as flower visitors — presence lists, not visit counts · dashed = plant name matched by spelling only</p>
+    <svg viewBox="0 0 ${W + 240} ${rob.length * 18 + 30}" style="width:100%;max-width:${W + 240}px;height:auto;display:block" role="group" aria-label="Visitor taxa per plant"><g class="grid">${[0, .25, .5, .75, 1].map(t => `<line x1="${210 + W * t}" x2="${210 + W * t}" y1="0" y2="${rob.length * 18}"/><text class="ax" x="${210 + W * t}" y="${rob.length * 18 + 14}" text-anchor="middle">${Math.round(mx * t)}</text>`).join('')}</g>
+    ${rob.map((r, i) => `<g class="row ${sel?.id === r.id ? 'sel' : ''}" data-ent="${esc(r.id)}" data-key="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(r.name)}: ${r.taxa} visitor taxa"><rect class="bg" x="0" y="${i * 18}" width="${W + 240}" height="18"/><text x="0" y="${i * 18 + 13}" font-style="italic">${esc(trim(r.name, 30))}</text>
 <rect class="bar lead" x="210" y="${i * 18 + 4}" width="${W * r.taxa / mx}" height="10"/><text class="ax" x="${210 + W * r.taxa / mx + 5}" y="${i * 18 + 13}">${r.taxa}</text></g>`).join('')}</svg></div>`;
   // original rows for the selected plant
   const rows = sel ? ds.rows.filter(row => row[ds.columns.indexOf('sourceTaxonName')] === sel.name) : [];
-  const cols = ['targetTaxonName', 'interactionTypeName', 'referenceCitation'].filter(c => ds.columns.includes(c));
-  h += `<div class="chart"><h3>${sel ? `<i>${esc(sel.name)}</i> · ${rows.length} rows` : 'Rows'}</h3><p class="cap">Local research copy — not for publication.</p>
-    ${sel ? `<div style="max-height:560px;overflow:auto"><table class="tbl"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 300).map(r => `<tr>${cols.map(c => `<td>${esc(trim(r[ds.columns.indexOf(c)], 80))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</div></div></div>`;
+  const cols = ['targetTaxonName', 'interactionTypeName'].filter(c => ds.columns.includes(c));
+  h += `<div class="chart" style="min-width:0"><h3>${sel ? `<i>${esc(sel.name)}</i> · ${rows.length} rows` : 'Rows'}</h3><p class="cap">one row = one insect taxon listed on this plant, as in the digitised table · local research copy, not for publication</p>
+    ${sel ? `<div style="max-height:560px;overflow:auto"><table class="tbl"><thead><tr>${cols.map(c => `<th>${esc({ targetTaxonName: 'insect taxon (as listed)', interactionTypeName: 'interaction' }[c] || c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 300).map(r => `<tr>${cols.map(c => `<td>${esc(trim(String(r[ds.columns.indexOf(c)]).replace(/^https?:\/\/eol\.org\/schema\/terms\//, ''), 60))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</div></div></div>`;
   return h;
 }
 
 function databases(app, kb) {
   const ids = libIds(kb); const M = A.sourceMatrix(kb, ids); const max = Math.max(...M.flatMap(m => [...m.counts.values()]));
   const cw = 66;
-  let h = `<div class="pad"><div class="chart">
+  let h = `<div class="pad"><div class="ckey" style="padding:0 0 8px"><span><svg class="mini" width="14" height="14"><rect x="1" y="1" width="12" height="12" fill="var(--botanic)"/></svg> square area = knowledge records the source holds about the plant (not observations)</span><span>· = none here</span></div><div class="chart">
     <table class="cmp" style="width:auto"><thead><tr><th>Source</th>${ids.map(id => { const e = kb.state.entities.get(id); return `<th style="width:${cw}px;text-align:center;white-space:normal;vertical-align:bottom" data-ent="${esc(id)}"><div style="display:flex;justify-content:center">${plantVisual(e, 34)}</div><small style="font-size:10px;line-height:1.15;color:var(--ink)">${esc(e.commonName)}</small></th>`; }).join('')}<th>Total</th></tr></thead><tbody>`;
   for (const m of M) {
     const s = m.source; const geo = s.geo_specificity || '';

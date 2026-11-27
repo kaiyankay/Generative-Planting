@@ -21,7 +21,7 @@ export function render(host, app) {
   h += `<h2 class="section-h">Who answered</h2>
     <div class="cols2"><div>${bars(s.roles, s.respondents)}</div><div>${bars(s.experience, s.respondents)}</div></div>`;
   // 2 · plants and reasons (dot matrix)
-  h += `<h2 class="section-h">Plants they chose, and why</h2>`;
+  h += `<h2 class="section-h">Plants they chose, and why</h2><div class="ckey" style="padding:0 0 6px"><span><svg class="mini" width="40" height="14"><circle cx="6" cy="7" r="5.6" fill="var(--botanic)"/><circle cx="20" cy="7" r="6.7" fill="var(--botanic)"/><circle cx="34" cy="7" r="7.5" fill="var(--botanic)"/></svg> dot size = respondents giving that kind of reason (1 · 2 · 3)</span><span><svg class="mini" width="14" height="14"><circle cx="7" cy="7" r="5.6" fill="none" stroke="var(--botanic-ink)" stroke-dasharray="2 1.5"/></svg> listed together in one 5-plant list</span><span>? = name as typed, identity unconfirmed</span><span class="dim">bar = respondents naming the plant · statements are professional judgement, not measurements</span></div>`;
   const cw = 74;
   h += `<div class="chart" style="overflow:auto"><svg width="${260 + 110 + reasons.length * cw}" height="${s.plants.length * 26 + 70}">
     ${reasons.map((r, i) => `<text class="rl" transform="translate(${370 + i * cw + cw / 2},58) rotate(-28)" text-anchor="start">${esc(r)}</text>`).join('')}

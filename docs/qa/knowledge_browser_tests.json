@@ -1,6 +1,6 @@
 {
- "total": 92,
- "ok": 92,
+ "total": 112,
+ "ok": 112,
  "skipped": 0,
  "results": [
   {
@@ -381,7 +381,7 @@
   {
    "name": "U04 Explore connections from the inspector: Yarrow’s graph reaches the B beds recipe, Robertson 1929, the designer survey and Metro Vancouver",
    "ok": true,
-   "detail": "taxon:achillea-millefolium-terra-cotta,system:mix.B-matrix,src:survey,polystichum-munitum,ds:robertson-1929,src:eflora,src:inat,src:iscbc,place:st_louis,place:uk,place:north_america,place:vancouver,place:bc,place:illinois,src:mobot,src:rhs,src:usda_plants,ecology:pollinator,agg:Attributes · Light,agg:Attributes · other"
+   "detail": "achillea-millefolium,taxon:achillea-millefolium-terra-cotta,system:mix.B-matrix,src:survey,polystichum-munitum,ds:robertson-1929,src:eflora,src:inat,src:iscbc,place:st_louis,place:uk,place:north_america,place:vancouver,place:bc,place:illinois,src:mobot,src:rhs,src:usda_plants,ecology:pollinator,agg:achillea-millefolium|Attributes · Light"
   },
   {
    "name": "U05 walking the graph: double-click Robertson 1929 → it becomes the centre, its plants include Yarrow, the trail leads back",
@@ -462,11 +462,111 @@
    "name": "U20 the LLM query interface on the page is read-only and frozen",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "A01 Expand in place: Robertson 1929 adds its plants to the same picture; Yarrow and Metro Vancouver stay where they were",
+   "ok": true,
+   "detail": "24→30 moved 0.0 vb 1208"
+  },
+  {
+   "name": "A02 shared neighbours are drawn once: Yarrow is both an expanded object and one of Robertson's plants, and appears once",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A03 switching Preset / Combined keeps every node where it was",
+   "ok": true,
+   "detail": "659.8,514 vs 659.8,514"
+  },
+  {
+   "name": "A04 keyboard: Enter selects a graph node, Shift+Enter expands it in place",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A05 collapsing an expansion removes only what it brought; the rest stays",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A06 Network: double-click Yarrow adds its recipe, research, survey and place neighbours around it; no plant moves",
+   "ok": true,
+   "detail": "system:mix.B-matrix,ds:robertson-1929,src:survey,taxon:achillea-millefolium-terra-cotta,src:eflora,src:inat,src:iscbc,place:uk"
+  },
+  {
+   "name": "A07 a satellite is a real object: clicking B beds opens the recipe in the inspector",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A08 Network keeps plant positions across layers",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A09 Compare: a water cell (keyboard Enter) opens its records, and the cell is marked as the selection",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A10 Seasons: clicking a flowering bar opens exactly that record",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A11 Survey: clicking a reason dot opens the respondents' statements behind it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A12 Recipe layers diagram: a member symbol selects that plant; the same plant is marked in the diagram and in the list below",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A13 a band in the layers diagram selects its drawing role (records behind it in the inspector)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A14 Recipe Compare opens on the members with knowledge (Terra Cotta first) and shows all 46 on request",
+   "ok": true,
+   "detail": "8 / 46"
+  },
+  {
+   "name": "A15 Robertson: the chart and the rows table do not overlap; rows are shown for the selected plant",
+   "ok": true,
+   "detail": "730 ≤ 766"
+  },
+  {
+   "name": "A16 evidence classes are kept apart: an RHS value read by a language model says so, and is not a person-checked database fact",
+   "ok": true,
+   "detail": "professional plant database · value read by a language model · not checked by a person · AI re-read the page: partly supported (not verification)"
+  },
+  {
+   "name": "A17 language-model inference (planting-db \"model placeholder\" values) is labelled as not evidence and is out of effect",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A18 Full profile + my plants is explicit: a \"+ mine\" chip names the provisional plant added beyond the filter and can be switched off",
+   "ok": true,
+   "detail": "10 / 286"
+  },
+  {
+   "name": "A19 tablet width (1000 px): collections fold behind a menu button and still navigate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A20 phone-sized window (720 px): the inspector takes the screen instead of squeezing the canvas",
+   "ok": true,
+   "detail": ""
   }
  ],
  "url": "http://127.0.0.1:8781/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 33.3,
+ "wallSeconds": 26.4,
  "pythonParity": {
   "ok": true,
   "checked": {

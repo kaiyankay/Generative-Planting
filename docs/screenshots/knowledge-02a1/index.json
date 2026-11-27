@@ -42,7 +42,7 @@
   },
   {
    "file": "04-connections-robertson.png",
-   "caption": "Double-click Robertson 1929: the research dataset becomes the centre and leads back to its 38 plants; the trail keeps the path.",
+   "caption": "Expand in place: double-click Robertson 1929 — its plants join the same picture; Yarrow and everything already drawn keep their places, shared plants are drawn once.",
    "state": {
     "layer": "combined",
     "col": "library",
@@ -55,7 +55,7 @@
   },
   {
    "file": "05-connections-recipe.png",
-   "caption": "From the trail to the B beds recipe: its members grouped by the plan's drawing roles.",
+   "caption": "Expand again: B beds adds its members by drawing role; the view zooms to fit, nothing is redrawn from scratch.",
    "state": {
     "layer": "combined",
     "col": "library",
@@ -68,7 +68,7 @@
   },
   {
    "file": "06-recipe-composition.png",
-   "caption": "Planting recipes · B beds: the 46 real members by plan role (not heights), plant type from the plan's species list, knowledge marks per plant; ‘Terra Cotta’ selected — species knowledge kept apart.",
+   "caption": "Planting recipes · B beds: Layers in the plan legend (schematic, clickable: symbol = member, band = drawing role) above the member list; ink = kinds of knowledge recorded.",
    "state": {
     "layer": "combined",
     "col": "recipes",
@@ -81,12 +81,25 @@
   },
   {
    "file": "07-recipe-compare.png",
-   "caption": "Compare within the recipe: values with meaning (bars, scales, months); dashed = known only for the species.",
+   "caption": "Recipe Compare opens on the members with knowledge, ordered by how much is recorded; all 46 one click away. Units in the header, the key under the table.",
    "state": {
     "layer": "combined",
     "col": "recipes",
     "view": "compare",
     "sel": "taxon:achillea-millefolium-terra-cotta",
+    "events": 0,
+    "active": 1050,
+    "revision": "base-ebbbf3db18e5+0e:811c9dc5"
+   }
+  },
+  {
+   "file": "27-network-expanded.png",
+   "caption": "Plant Library network, expanded in place: double-clicking Yarrow and Red osier dogwood adds their recipes, research, survey and places around them; the shared-attribute network stays as it was.",
+   "state": {
+    "layer": "combined",
+    "col": "library",
+    "view": "network",
+    "sel": null,
     "events": 0,
     "active": 1050,
     "revision": "base-ebbbf3db18e5+0e:811c9dc5"
@@ -146,7 +159,7 @@
   },
   {
    "file": "12-research-robertson.png",
-   "caption": "Research · Robertson 1929: visitor taxa per plant (dashed: name-match leads) and the original rows for the selected plant.",
+   "caption": "Robertson 1929: visitor taxa per plant (dashed = name match only) beside the original rows of the selected plant — no overlap.",
    "state": {
     "layer": "combined",
     "col": "research",
@@ -219,7 +232,7 @@
     "sel": "achillea-millefolium",
     "events": 1,
     "active": 1050,
-    "revision": "base-ebbbf3db18e5+1e:d13f8b2f"
+    "revision": "base-ebbbf3db18e5+1e:1f8978f8"
    }
   },
   {
@@ -232,7 +245,7 @@
     "sel": "achillea-millefolium",
     "events": 2,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+2e:69328fb7"
+    "revision": "base-ebbbf3db18e5+2e:20100b82"
    }
   },
   {
@@ -245,7 +258,7 @@
     "sel": "arctostaphylos-uva-ursi:resistances:mobot01",
     "events": 2,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+2e:69328fb7"
+    "revision": "base-ebbbf3db18e5+2e:20100b82"
    }
   },
   {
@@ -255,10 +268,10 @@
     "layer": "combined",
     "col": "library",
     "view": "profiles",
-    "sel": "my-rev-mwycszlt-d6ea1611",
+    "sel": "my-rev-mwydzqcn-ed467351",
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:f18840c7"
+    "revision": "base-ebbbf3db18e5+3e:384f9daa"
    }
   },
   {
@@ -271,7 +284,20 @@
     "sel": null,
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:f18840c7"
+    "revision": "base-ebbbf3db18e5+3e:384f9daa"
+   }
+  },
+  {
+   "file": "28-layers-connections.png",
+   "caption": "Same exploration, Preset layer: positions are kept; my note and list disappear, nothing else moves. Switching back shows them again in place.",
+   "state": {
+    "layer": "preset",
+    "col": "library",
+    "view": "connections",
+    "sel": null,
+    "events": 3,
+    "active": 1051,
+    "revision": "base-ebbbf3db18e5+3e:384f9daa"
    }
   },
   {
@@ -284,7 +310,7 @@
     "sel": "arctostaphylos-uva-ursi:resistances:mobot01",
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:f18840c7"
+    "revision": "base-ebbbf3db18e5+3e:384f9daa"
    }
   },
   {
@@ -297,7 +323,7 @@
     "sel": null,
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:f18840c7"
+    "revision": "base-ebbbf3db18e5+3e:384f9daa"
    }
   },
   {
@@ -310,7 +336,7 @@
     "sel": null,
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
+    "revision": "base-ebbbf3db18e5+4e:ac7fabc5"
    }
   },
   {
@@ -323,7 +349,7 @@
     "sel": "me",
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
+    "revision": "base-ebbbf3db18e5+4e:ac7fabc5"
    }
   },
   {
@@ -336,7 +362,7 @@
     "sel": null,
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
+    "revision": "base-ebbbf3db18e5+4e:ac7fabc5"
    }
   }
  ]
