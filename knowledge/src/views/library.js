@@ -1,7 +1,7 @@
 // Plant Library: Network (shared records), Profiles (plates), Compare, Seasons — over one scope chosen by four
 // independent dimensions (coverage · origin · identity · contribution). Counts are per stable entity id.
 import * as A from '../analysis.js';
-import { esc, sci, plantVisual, fmtN, mark, glyph, THEME_COLOR, trim } from '../ui.js';
+import { esc, sci, plantVisual, fmtN, mark, glyph, THEME_COLOR, trim, icon, DIA } from '../ui.js';
 import { bindCommon, h01, convexHull, smoothClosed, textW } from './common.js';
 import { compareTable } from './compare.js';
 import { seasonsView } from './seasons.js';
@@ -23,15 +23,9 @@ export function scope(app) {
 }
 
 export function head(app) {
-  const { list } = scope(app); const t = A.plantTally(list);
-  const ledes = {
-    network: 'Plants linked through what their sources record — water, tolerance, ecology, light. Every line is one or more records; a shared attribute is not compatibility.',
-    profiles: 'One plate per plant. The strip shows which kinds of professional knowledge exist for it; hatched = known only for its species.',
-    compare: 'The same questions across plants, drawn as values. Open any cell for the records behind it.',
-    seasons: 'Flowering months by source and place, side by side.',
-  };
-  return { title: 'Plant Library', lede: ledes[app.view] || '',
-    scope: `<b>${fmtN(list.length)}</b> in view · ${fmtN(t.species)} species · ${fmtN(t.cultivars)} cultivars${t.candidates ? ` · ${t.candidates} unconfirmed` : ''}${t.placeholders ? ` · ${t.placeholders} placeholders` : ''}<br>${fmtN(t.records)} records about them` };
+  const { facts, list } = scope(app); const t = A.plantTally(list);
+  return { title: 'Plant Library', count: `${fmtN(list.length)}<span style="color:var(--ink-4)"> / ${fmtN(facts.length)}</span>`,
+    countTitle: `${list.length} in view: ${t.species} species, ${t.cultivars} cultivars${t.candidates ? `, ${t.candidates} unconfirmed survey names` : ''}${t.placeholders ? `, ${t.placeholders} placeholders` : ''} · ${t.records} records` };
 }
 
 export function contains(app, sel) { return sel?.kind === 'entity' && A.isPlant(app.kbv().state.entities.get(sel.id)); }
@@ -41,27 +35,20 @@ export function render(host, app) {
   const bar = filterBar(app, facts);
   const ids = list.map(f => f.id);
   if (app.view === 'network') return network(host, app, list, bar);
-  host.innerHTML = bar + layerNote(app, list) + (app.view === 'profiles' ? profiles(app, list) : app.view === 'compare' ? `<div class="pad" style="padding-top:4px">${compareTable(app, app.mineMode ? ids.filter(id => list.find(f => f.id === id).contrib.size > 1 || list.find(f => f.id === id).contrib.has('added')) : ids.slice(0, 80), { empty: app.mineMode ? 'You have not added or changed knowledge about any plant in this scope yet.' : '' })}${ids.length > 80 && !app.mineMode ? `<p class="section-cap">Showing the first 80 of ${ids.length}; narrow the scope with the filters above.</p>` : ''}</div>`
+  host.innerHTML = bar + (app.view === 'profiles' ? profiles(app, list) : app.view === 'compare' ? `<div class="pad" style="padding-top:4px">${compareTable(app, app.mineMode ? ids.filter(id => list.find(f => f.id === id).contrib.size > 1 || list.find(f => f.id === id).contrib.has('added')) : ids.slice(0, 80), { empty: app.mineMode ? 'Nothing of yours here yet.' : '' })}${ids.length > 80 && !app.mineMode ? `<p class="section-cap">First 80 of ${ids.length}.</p>` : ''}</div>`
     : seasonsView(app, ids.slice(0, 120)));
   bindFilters(host, app); bindCommon(host, app, { more: () => { app._plates = 1e9; app.renderBody(); } });
 }
 
-function layerNote(app, list) {
-  if (app.layer === 'preset') return `<div class="layer-note">Preset — the prepared knowledge exactly as migrated. Your additions and edits are not shown.</div>`;
-  if (app.mineMode) { const n = list.filter(f => f.contrib.has('added') || f.contrib.has('annotated')).length; return `<div class="layer-note mine"><b>◆ My knowledge</b> — ${n ? `${n} plant${n > 1 ? 's' : ''} you added or wrote about, against their preset context` : 'nothing of yours in this scope yet'}.</div>`; }
-  return '';
-}
+function layerNote() { return ''; }
 
 function filterBar(app, facts) {
   const f = app.lib;
   const count = (dim, k) => A.filterPlants(facts, { ...f, [dim]: new Set([k]) }).length;
-  const active = DIMS.flatMap(([dim, label, opts]) => [...f[dim]].map(k => `<button class="chip" data-f="${dim}|${k}" title="remove">${esc(label)}: ${esc(opts[k])} ×</button>`));
-  const mineAdded = app.lib.withMine && app.layer !== 'preset' && facts.some(x => (x.contrib.has('added') || x.contrib.has('annotated')) && !A.filterPlants([x], f).length);
-  const summary = `<div class="fbar" style="gap:6px 12px"><span class="dim">Scope</span>${active.join('') || '<span>all plants</span>'}${mineAdded ? '<span class="mk mk-mine"><b>◆</b> + my plants</span>' : ''}
-    <button class="btn small quiet" data-f="toggle" aria-expanded="${!!f.open}">${f.open ? 'Hide filters' : 'Filter by coverage, origin, identity, contribution'}</button>${active.length ? '<button class="btn small quiet" data-f="clear">Clear</button>' : ''}</div>`;
+  const active = DIMS.flatMap(([dim, label, opts]) => [...f[dim]].map(k => `<button class="chip" data-f="${dim}|${k}" title="Remove this filter">${esc(opts[k])} ×</button>`));
+  const summary = `<div class="fbar" style="gap:6px 10px"><button class="btn small" data-f="toggle" aria-expanded="${!!f.open}">${icon('down', 13)} Filter</button>${active.join('')}</div>`;
   if (!f.open) return summary;
-  return summary + `<div class="fbar" style="background:var(--wash)">${DIMS.map(([dim, label, opts]) => `<div class="fgrp"><span>${label}</span>${Object.entries(opts).map(([k, l]) => `<button class="fopt ${dim === 'contrib' && k !== 'preset' ? 'mine' : ''}" data-f="${dim}|${k}" aria-pressed="${f[dim].has(k)}">${l} <span class="num">${count(dim, k)}</span></button>`).join('')}</div>`).join('')}
-    <span class="dim" style="font-size:10.5px">Independent dimensions: one plant can be a full profile, in a Detroit recipe and carry your notes at once. Counts are plants (one per stable identity), not records.</span></div>`;
+  return summary + `<div class="fbar" style="background:var(--wash)">${DIMS.map(([dim, label, opts]) => `<div class="fgrp"><span>${label}</span>${Object.entries(opts).map(([k, l]) => `<button class="fopt ${dim === 'contrib' && k !== 'preset' ? 'mine' : ''}" data-f="${dim}|${k}" aria-pressed="${f[dim].has(k)}">${l} <span class="num">${count(dim, k)}</span></button>`).join('')}</div>`).join('')}</div>`;
 }
 function bindFilters(host, app) {
   host.querySelectorAll('[data-f]').forEach(b => b.onclick = ev => {
@@ -77,8 +64,8 @@ function bindFilters(host, app) {
 function profiles(app, list) {
   const kb = app.kbv(); const lim = app._plates || 120;
   const show = app.mineMode ? list.filter(f => f.contrib.has('added') || f.contrib.has('annotated')) : list;
-  const key = `<div class="covkey"><span>Knowledge strip:</span>${A.KTYPES.map(([, l]) => esc(l)).join(' · ')}<span style="margin-left:10px"><i style="background:var(--botanic)"></i>recorded</span><span><i style="background:repeating-linear-gradient(135deg,var(--botanic) 0 1.5px,transparent 1.5px 4px)"></i>species only</span><span><i style="background:repeating-linear-gradient(90deg,var(--ink-3) 0 1px,transparent 1px 3px)"></i>name-match lead</span><span><i style="background:var(--mine)"></i>mine</span></div>`;
-  if (!show.length) return key + `<div class="empty">${app.mineMode ? 'No plant in this scope carries your knowledge yet. Use <b>Add knowledge</b>, or open a plant and write what you know.' : 'No plant matches these filters.'}</div>`;
+  const key = '';
+  if (!show.length) return key + `<div class="empty">${app.mineMode ? 'Nothing of yours here yet.' : 'No plant matches these filters.'}</div>`;
   return key + `<div class="plates">${show.slice(0, lim).map(f => plate(kb, f, app)).join('')}</div>${show.length > lim ? `<div class="pad"><button class="btn box" data-act="more">Show all ${fmtN(show.length)}</button></div>` : ''}`;
 }
 function plate(kb, f, app) {
@@ -92,7 +79,7 @@ function plate(kb, f, app) {
     <div class="vis">${plantVisual(e, 104)}</div>
     <div>${e.commonName ? `<span class="pl-c">${esc(e.commonName)}</span><span class="pl-s">${sci(e.name)}</span>` : `<span class="pl-s solo">${sci(e.name)}</span>`}</div>
     <div class="cov">${strip}</div>
-    <div class="tags"><span>${esc(A.COVERAGE_LEVEL[c.level])}${c.species && c.attrsVia ? ` · species ${c.attrsVia}/6` : ''}</span><span>${esc(orig)}</span>${st}${f.mine ? `<span class="mk mk-mine"><b>◆</b> ${f.mine}</span>` : ''}</div></button>`;
+    <div class="tags">${st}${f.mine ? `<span class="mk mk-mine">${DIA} ${f.mine}</span>` : ''}</div></button>`;
 }
 
 // ---------- Network: shared records among the plants in scope ----------
@@ -105,10 +92,8 @@ function network(host, app, list, bar) {
   host.classList.add('fill');
   const T = A.THEMES;
   const mineN = app.layer !== 'preset' ? usable.filter(f => f.mine || f.contrib.has('added')) : [];
-  host.innerHTML = `<div class="netwrap">${bar}${layerNote(app, list)}<div class="netbody" style="display:grid;grid-template-rows:auto 1fr auto">
-    <div class="netbar"><div class="legend"><span>Shared records</span>${Object.entries(T).map(([k, t]) => `<button data-theme="${k}" aria-pressed="${app.lib.themes.includes(k)}"><span class="sq" style="background:${THEME_COLOR[k]}"></span>${esc(t.label)}</button>`).join('')}
-      <span><span class="sw" style="border-top-width:1px"></span><span class="sw" style="border-top-width:3px;width:12px"></span>more sources</span><span><span class="sw dashed"></span>listed together by a designer</span>${app.layer !== 'preset' ? '<span><span class="sw mine"></span>◆ includes my knowledge</span>' : ''}</div>
-      <span class="dim" style="margin-left:auto">click a plant or attribute to inspect · double-click a plant to explore its connections${list.length > usable.length ? ` · ${list.length - usable.length} plants without attribute records are in Profiles` : ''}</span></div>
+  host.innerHTML = `<div class="netwrap">${bar}<div class="netbody" style="display:grid;grid-template-rows:auto 1fr auto">
+    <div class="netbar"><div class="legend">${Object.entries(T).map(([k, t]) => `<button data-theme="${k}" aria-pressed="${app.lib.themes.includes(k)}"><span class="sq" style="background:${THEME_COLOR[k]}"></span>${esc(t.label)}</button>`).join('')}</div></div>
     <div class="netcanvas" id="nc"></div>
     ${band(app, kb, net, usable)}</div></div>`;
   const nc = host.querySelector('#nc');
@@ -122,7 +107,7 @@ function network(host, app, list, bar) {
   net.groups.forEach((g, i) => {
     const pts = []; for (const p of g.plants) { const q = L.pos.get(p); for (let a = 0; a < 12; a++) pts.push([q[0] + 74 * Math.cos(a * Math.PI / 6), q[1] + 8 + 66 * Math.sin(a * Math.PI / 6)]); }
     const hull = convexHull(pts); const left = hull.reduce((m, p) => p[0] < m[0] ? p : m, hull[0]);
-    s += `<path class="area" d="${smoothClosed(hull)}" fill="${AREA[i % AREA.length]}"/><text class="grp-l" x="${Math.max(4, left[0] + 8)}" y="${left[1] - 30}" text-anchor="start">group ${i + 1}</text>`;
+    s += `<path class="area" d="${smoothClosed(hull)}" fill="${AREA[i % AREA.length]}" data-grp="${i}"><title>Shares ${esc(g.sharedBy.map(h => kb.label(h)).join(' · ') || 'some attributes')} — grouped from the records in view, not a plant community</title></path>`;
   });
   for (const c of net.colisted) { const a = L.pos.get(c.a), b = L.pos.get(c.b); if (!a || !b) continue; const mx = (a[0] + b[0]) / 2 + (a[1] - b[1]) * .12, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * .12;
     s += `<path class="edge dashed ${mineMode ? 'dim' : ''}" d="M${a[0]},${a[1]}Q${mx},${my} ${b[0]},${b[1]}" stroke="var(--ink-3)" stroke-width="1" data-p="${esc(c.a)} ${esc(c.b)}"/><path class="hit" d="M${a[0]},${a[1]}Q${mx},${my} ${b[0]},${b[1]}" data-ev="co|${esc(c.recordId)}"/>`; }
@@ -137,7 +122,7 @@ function network(host, app, list, bar) {
     s += `<g class="node plant ${mineMode && !isMine ? 'fade' : ''} ${isMine && app.layer !== 'preset' ? 'mine' : ''}" data-key="${esc(id)}" data-ent="${esc(id)}" transform="translate(${x},${y})">
       <circle class="ring" r="33" ${fresh.has(id) ? 'style="stroke:var(--mine);stroke-width:2"' : ''}/>${e.seedSet === 'planting-db-10' ? `<image href="art/${esc(id)}.webp" x="-27" y="-31" width="54" height="58" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(-15,-17) scale(1.25)" class="glyph">${glyph(e.plantType || 'unknown', 24).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`}
       <text class="lab-c halo-t" y="49" text-anchor="middle">${esc(e.commonName || '')}</text><text class="lab-s halo-t" y="${e.commonName ? 62 : 49}" text-anchor="middle">${esc(e.name)}</text>
-      ${isMine && app.layer !== 'preset' ? `<text class="mine-t halo-t" x="27" y="-24">◆${f.mine ? ' ' + f.mine : ''}</text>` : ''}</g>`; }
+      ${isMine && app.layer !== 'preset' ? `<path class="mine-dot" d="M30 -33l4 4-4 4-4-4z"/>${f.mine ? `<text class="mine-t halo-t" x="37" y="-25">${f.mine}</text>` : ''}` : ''}</g>`; }
   s += `</svg><div class="tip" hidden></div>`;
   nc.innerHTML = s;
   const svg = nc.querySelector('svg'); const tip = nc.querySelector('.tip');
@@ -148,7 +133,7 @@ function network(host, app, list, bar) {
   svg.addEventListener('mouseover', ev => {
     const g = ev.target.closest('.node'); if (!g) return;
     if (g.dataset.ent) { const f = usable.find(x => x.id === g.dataset.ent); const hubs = net.hubs.filter(h => h.plants.includes(f.id)).length; const uq = (net.unique.get(f.id) || []).length;
-      showTip(tip, g, `<b>${esc(f.entity.commonName || f.entity.name)}</b><br>${f.active} records · ${hubs} shared attributes${uq ? ` · ${uq} carried by no other plant here` : ''}${f.mine ? `<br><span style="color:var(--mine-ink)">◆ ${f.mine} of mine</span>` : ''}`); hl(f.id, null); }
+      showTip(tip, g, `<b>${esc(f.entity.commonName || f.entity.name)}</b><br>${hubs} shared · ${uq} only here · ${f.active} records${f.mine ? `<br><span style="color:var(--mine-ink)">${DIA} ${f.mine} mine</span>` : ''}`); hl(f.id, null); }
     else if (g.dataset.hub) { const h = net.hubs.find(x => x.id === g.dataset.hub); showTip(tip, g, `<b>${esc(h.label)}</b> · ${esc(A.THEMES[h.theme].label)}<br>${h.plants.length} plants · ${h.links.reduce((a, l) => a + l.records.length, 0)} records`); hl(null, h.id); }
   });
   svg.addEventListener('mouseout', ev => { if (!ev.relatedTarget?.closest?.('.node')) { tip.hidden = true; hl(null, null); } });
@@ -166,25 +151,17 @@ function network(host, app, list, bar) {
   host.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { const t = b.dataset.theme; const th = app.lib.themes; app.lib.themes = th.includes(t) ? th.filter(x => x !== t) : [...th, t]; app.renderBody(); });
   host.querySelector('[data-common]')?.addEventListener('click', () => { app.lib.expandCommon = !app.lib.expandCommon; app.renderBody(); });
   bindFilters(host, app);
-  host.querySelectorAll('.band [data-ent]').forEach(b => b.onclick = () => app.select({ kind: 'entity', id: b.dataset.ent }));
-  host.querySelectorAll('.band [data-uniq]').forEach(b => b.onclick = () => { const u = net.unique.get(b.dataset.uniq) || []; app.select({ kind: 'evidence', title: `Only ${kb.label(b.dataset.uniq)} carries these here`, sub: 'Attributes recorded for this plant and for no other plant in the current scope. Unique knowledge stays visible even without a shared link.', recordIds: [...new Set(u.flatMap(h => h.links.flatMap(l => l.records)))], key: 'uq:' + b.dataset.uniq }); });
+  host.querySelectorAll('.foldbar [data-ent]').forEach(b => b.onclick = () => app.select({ kind: 'entity', id: b.dataset.ent }));
   if (app.sel) app.markSelection();
 }
 function showTip(tip, g, html) { const r = g.getBoundingClientRect(); const pr = tip.parentElement.getBoundingClientRect(); tip.innerHTML = html; tip.hidden = false; tip.style.left = Math.min(pr.width - 300, r.right - pr.left + 8) + 'px'; tip.style.top = (r.top - pr.top) + 'px'; }
 
 function band(app, kb, net, usable) {
   const nm = id => { const e = kb.state.entities.get(id); return `<button data-ent="${esc(id)}">${e.commonName ? esc(e.commonName) : sci(e.name)}</button>`; };
-  const groups = net.groups.length ? net.groups.map((g, i) => `<p class="it"><span class="sq" style="display:inline-block;width:9px;height:9px;background:${AREA[i % AREA.length]};border:1px solid var(--rule-2);margin-right:5px;vertical-align:-1px"></span><b>Group ${i + 1}</b> ${g.plants.map(nm).join(', ')}${g.sharedBy.length ? `<br><span class="dim">share ${g.sharedBy.map(h => esc(kb.label(h))).join(' · ')}</span>` : ''}</p>`).join('') : '<p class="it dim">No two plants share enough here to group.</p>';
-  const uniq = [...net.unique].sort((a, b) => b[1].length - a[1].length).slice(0, 6).map(([p, hs]) => `<p class="it"><button data-uniq="${esc(p)}">${esc(kb.state.entities.get(p).commonName || kb.label(p))}</button> <span class="num dim">${hs.length}</span> <span class="dim">${esc(trim(hs.slice(0, 3).map(h => h.label).join(', '), 48))}</span></p>`).join('') || '<p class="it dim">Every recorded attribute here is shared.</p>';
-  const common = net.common.length ? `<p class="it">${net.common.map(h => `${esc(h.label)} <span class="num dim">${h.plants.length}</span>`).join(' · ')}</p><p class="it"><button class="btn small" data-common>${app.lib.expandCommon ? 'Fold them again' : 'Draw them in the network'}</button></p>` : '<p class="it dim">None.</p>';
-  const iso = net.isolated.length ? net.isolated.map(nm).join(', ') : '';
-  const gapT = {}; for (const g of net.gaps) (gapT[g.theme] = gapT[g.theme] || []).push(g.plant);
-  const gaps = Object.entries(gapT).filter(([, ps]) => ps.length < usable.length).map(([t, ps]) => `<p class="it">No ${esc(A.THEMES[t].label.toLowerCase())} record shared: ${ps.slice(0, 6).map(nm).join(', ')}${ps.length > 6 ? ` +${ps.length - 6}` : ''}</p>`).join('');
-  return `<div class="band">
-    <div><h5>Exploratory groups · from shared records</h5>${groups}<p class="it dim" style="font-size:10.5px">Computed now from the records in view (average linkage, Jaccard ≥ 0.25). Not ecological communities.</p></div>
-    <div><h5>Carried by one plant only</h5>${uniq}</div>
-    <div><h5>Common to ${net.cut === Infinity ? 'all' : `≥ ${net.cut} of ${net.n}`} · folded</h5>${common}</div>
-    <div><h5>Not linked here${iso ? '' : ' · gaps'}</h5>${iso ? `<p class="it">${iso}</p><p class="it dim">No shared attribute record in this scope — still in the library and in retrieval.</p>` : ''}${gaps || (iso ? '' : '<p class="it dim">None.</p>')}</div></div>`;
+  const parts = [];
+  if (net.common.length) parts.push(`<span><span class="lab">${app.lib.expandCommon ? 'Shown' : 'Folded'}, on ≥ ${net.cut} of ${net.n}</span>${net.common.map(h => `${esc(h.label)} <span class="num">${h.plants.length}</span>`).join(' · ')} <button data-common>${app.lib.expandCommon ? 'fold' : 'show'}</button></span>`);
+  if (net.isolated.length) parts.push(`<span><span class="lab">Not linked</span>${net.isolated.map(nm).join(', ')}</span>`);
+  return parts.length ? `<div class="foldbar">${parts.join('')}</div>` : '<div></div>';
 }
 
 const layoutCache = new Map();

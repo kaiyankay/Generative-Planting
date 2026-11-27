@@ -3,7 +3,7 @@
  "shots": [
   {
    "file": "01-workspace-default.png",
-   "caption": "Default workspace: Plant Library network of the ten full profiles (Combined layer). Plants are linked only through attributes their records share; groups are areas computed from the data; common ground is folded below.",
+   "caption": "Default workspace: the ten full profiles linked only through attributes their records share; groups are areas; common ground folded in the footer. Counts, kinds and sources appear on hover and in the inspector.",
    "state": {
     "layer": "combined",
     "col": "library",
@@ -198,7 +198,7 @@
   },
   {
    "file": "16-add-plant.png",
-   "caption": "Add knowledge, one entry: a short name is read as a plant name; a new name becomes a provisional plant with nothing invented.",
+   "caption": "Add knowledge opens beside the canvas (no modal): a short name is read as a plant name; a new name becomes a provisional plant with nothing invented.",
    "state": {
     "layer": "combined",
     "col": "library",
@@ -211,7 +211,7 @@
   },
   {
    "file": "17-add-note.png",
-   "caption": "A sentence is read as knowledge in your words: Yarrow linked, Preference and Metro Vancouver pre-selected from words in the text — all visible and changeable. No AI reads it.",
+   "caption": "A sentence is read as a note: Yarrow linked and marked in the canvas, Preference and Metro Vancouver pre-selected from words in the text — visible and changeable. No AI reads it.",
    "state": {
     "layer": "combined",
     "col": "library",
@@ -219,7 +219,7 @@
     "sel": "achillea-millefolium",
     "events": 1,
     "active": 1050,
-    "revision": "base-ebbbf3db18e5+1e:ae5d1282"
+    "revision": "base-ebbbf3db18e5+1e:d13f8b2f"
    }
   },
   {
@@ -232,7 +232,7 @@
     "sel": "achillea-millefolium",
     "events": 2,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+2e:726130b3"
+    "revision": "base-ebbbf3db18e5+2e:69328fb7"
    }
   },
   {
@@ -245,7 +245,7 @@
     "sel": "arctostaphylos-uva-ursi:resistances:mobot01",
     "events": 2,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+2e:726130b3"
+    "revision": "base-ebbbf3db18e5+2e:69328fb7"
    }
   },
   {
@@ -255,10 +255,10 @@
     "layer": "combined",
     "col": "library",
     "view": "profiles",
-    "sel": "my-rev-mwybyt0q-1d8eb405",
+    "sel": "my-rev-mwycszlt-d6ea1611",
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:fb2866c0"
+    "revision": "base-ebbbf3db18e5+3e:f18840c7"
    }
   },
   {
@@ -271,7 +271,7 @@
     "sel": null,
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:fb2866c0"
+    "revision": "base-ebbbf3db18e5+3e:f18840c7"
    }
   },
   {
@@ -284,7 +284,7 @@
     "sel": "arctostaphylos-uva-ursi:resistances:mobot01",
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:fb2866c0"
+    "revision": "base-ebbbf3db18e5+3e:f18840c7"
    }
   },
   {
@@ -297,7 +297,7 @@
     "sel": null,
     "events": 3,
     "active": 1051,
-    "revision": "base-ebbbf3db18e5+3e:fb2866c0"
+    "revision": "base-ebbbf3db18e5+3e:f18840c7"
    }
   },
   {
@@ -310,7 +310,7 @@
     "sel": null,
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:bd48a90b"
+    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
    }
   },
   {
@@ -323,7 +323,7 @@
     "sel": "me",
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:bd48a90b"
+    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
    }
   },
   {
@@ -336,7 +336,7 @@
     "sel": null,
     "events": 4,
     "active": 1054,
-    "revision": "base-ebbbf3db18e5+4e:bd48a90b"
+    "revision": "base-ebbbf3db18e5+4e:f0a48a32"
    }
   }
  ]

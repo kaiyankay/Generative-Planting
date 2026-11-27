@@ -8,7 +8,7 @@
 2. **Colour is data.** Botanical green = preset plant data; mineral = structure and areas; terracotta = your knowledge. Five muted theme colours encode attribute themes in graphs. No decorative colour, gradient, shadow or illustration that is not a plant.
 3. **Fine rules, right angles.** 1 px rules (`--rule #E1E4E0`, `--rule-2 #C9CEC8`), 1.5 px for the current tab / selection, no rounded cards, no pills (filter chips are square-cornered, outlined).
 4. **Text buttons, one primary.** Actions are words with an underline on hover; the only filled button is the ink “Add knowledge” (terracotta “Save to my knowledge” inside the dialog).
-5. **Never colour alone.** Every state also has a sign: `◆` mine, strike-through replaced/left out, dotted underline “name match only”, dashed “derived”, hatched “via species”.
+5. **Never colour alone.** Every state also has a sign: a drawn diamond for mine, strike-through replaced/left out, dotted underline “name match only”, dashed “derived”, outlined (not filled) “species only”.
 6. **Details on demand.** Record ids, version hashes, full synonym lists, licences, extraction status and raw rows sit under “Details” in the inspector or in Data & access.
 
 ## 2 · Typography
@@ -26,7 +26,7 @@ Botanical names: genus + epithet in italics, cultivar epithet upright in single 
 | Token | Value | Meaning |
 |---|---|---|
 | `--paper` / `--wash` / `--wash-2` | `#FFFFFF` / `#F6F7F5` / `#EDF0EC` | page / hover, selected row / empty cell |
-| `--ink` / `--ink-2` / `--ink-3` / `--ink-4` | `#252A25` / `#4C534C` / `#7F877F` / `#B3B9B2` | text levels, axis ticks, disabled |
+| `--ink` / `--ink-2` / `--ink-3` / `--ink-4` | `#252A25` / `#4C534C` / `#687068` / `#B3B9B2` | text levels (ink-3 ≥ 4.5:1 on white), axis ticks; ink-4 only for non-text marks |
 | `--botanic` / `--botanic-ink` | `#82967D` / `#56694F` | preset plant data (bars, cells, glyphs) / its text-safe tone |
 | `--mineral` / `--mineral-wash` | `#A8B8AE` / `#EDF2EE` | structure: group areas, field strata |
 | `--mine` / `--mine-ink` / `--mine-wash` | `#B66D48` / `#96512E` / `#F8EDE6` | your knowledge (marks, lines, notes) |
@@ -67,3 +67,17 @@ Same views, same layout, same data path — only the KB handed to the view and t
 - **Observable Plot** (examples collection returned HTTP 429 to the fetcher; conventions applied from the library's documented defaults): thin axes, mono ticks, direct labels, sequential vs categorical colour used for meaning.
 
 None of these is copied; no asset from them is used.
+
+## 8 · Distill pass (Impeccable `distill`, 2026-11-26)
+
+Kay's direction: *avoid unnecessary secondary labels and descriptions; let the layout do the explaining.* Applied with the Impeccable skill (v4.8.0, `planting-db/.claude/skills/impeccable`, `distill` + craft floor; mechanical detector run on the changed files — 0 findings after the pass).
+
+- **One line of words per screen at most.** Collection title + a quiet count (`10 / 285`); no lede, no scope paragraph, no chart captions. Method, scope and caveats live in hover titles, the inspector and Data & access.
+- **No eyebrow labels.** The inspector shows the object's name only; the rail has no “Collections” heading and no per-item descriptions — name and count.
+- **Legends only where they are also controls.** The network keeps its theme toggles; line-style and shape keys are gone (a hover names any line or node).
+- **Footers, not bands.** The Plant Library network ends in one line: what is folded (expandable) and what is not linked. Groups explain themselves as areas (hover: what they share); knowledge only one plant carries moves to that plant's inspector (“Only here”).
+- **Glyph ink carries knowledge.** In recipe compositions a plant's symbol is darker the more is known about it (profile, flowering, survey, Robertson); the five tiny squares and their key are removed.
+- **Add knowledge beside the canvas, not over it.** The panel replaces the inspector column; the plants a note will attach to are outlined in the canvas while you write.
+- **Layer shown by the frame.** My knowledge colours the canvas header rule terracotta; no explanatory banner.
+- **Craft floor fixes.** Drawn diamond instead of a text glyph; no coloured left borders on notes or selected items; no hero-metric number row; no repeating-gradient stripes; themed selection, caret and scrollbars; tabular numerals; secondary grey raised to AA contrast.
+- **One count for “mine”.** Rail, layer switch and Personal knowledge all count your live changes.

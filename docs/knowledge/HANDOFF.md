@@ -56,6 +56,24 @@ python3 -I tools/knowledge/before_after.py
 python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 ```
 
+## 精简（Impeccable distill，2026-11-26）
+
+按「去掉不必要的次级标签和说明，让布局本身表达」调整。使用 Impeccable 4.8.0 的 `distill` 流程和 craft floor 规则；改动后运行它的检测器，0 条问题。
+
+- 每屏最多一行文字：标题加一个淡色计数（如 `10 / 285`）。去掉导语、范围说明和图表说明；方法、范围和注意事项改放在悬停提示、Inspector 和 Data & access 里。
+- 去掉眉标（eyebrow）：Inspector 只显示对象名称；左侧集合只显示名称和数量。
+- 图例只保留同时是控件的部分（网络图的主题开关）；线型和形状说明改为悬停提示。
+- 网络图下方的四栏说明改成一行：折叠的共同属性（可展开），以及没有关联的植物。分组靠阴影区域表达；只有这一种植物具备的知识移到 Inspector 的「Only here」。
+- 种植组合中，植物符号的颜色越深表示已知知识越多；原来的五个小方块和图例已删除。
+- Add knowledge 改为在画布旁边打开的面板，不再是弹窗。输入时，这条知识将关联的植物会在画布中被圈出。
+- My knowledge 图层用画布顶部的赭红色细线表示，不再显示说明条。
+- 按 craft floor 修正：
+  - 个人标记改为绘制的菱形，不再用字符；
+  - 去掉彩色左边框、大号统计数字行和条纹渐变；
+  - 主题化文本选中、光标和滚动条；
+  - 次级灰色提高到 AA 对比度。
+- 「我的修改」计数统一：左侧、图层开关和 Personal 页都按生效中的修改计算。
+
 ## 界面结构
 
 - **左侧 Collections**：
@@ -167,7 +185,7 @@ python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 | 套件 | 结果 |
 |---|---|
 | `test_seed.py`：迁移、隐私、映射，加上 02A.1 的种子回归 | 31/31 |
-| `run_knowledge_tests.py`：核心 T01–T12、数据回归 D01–D23、真实界面 U01–U20 | 92/92（本机运行 P57 私有用例） |
+| `run_knowledge_tests.py`：核心 T01–T12、数据回归 D01–D23、真实界面 U01–U20（精简后重新运行） | 92/92（本机运行 P57 私有用例） |
 | `kq.py` 与浏览器的一致性 | 一致：同一 revision，1,062 条有效记录，18 个查询的 id 和分数完全相同 |
 | 空间模型 `tools/test_model.py` | 23/23 |
 | 空间 viewer 的 `tests.html` | 42/42。用 CDP 客户端运行；仓库自带的 `run_browser_tests.py` 用 `--dump-dom`，在本机超时 |

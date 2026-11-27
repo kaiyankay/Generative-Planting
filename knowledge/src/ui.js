@@ -52,9 +52,11 @@ export function plantVisual(e, size = 64) {
 }
 
 // ---------- marks: the same signs everywhere (never colour alone) ----------
+/** The personal-knowledge sign: a drawn diamond (never a text glyph). */
+export const DIA = '<svg class="dia" viewBox="0 0 8 8" width="7" height="7" aria-hidden="true"><path d="M4 .3 7.7 4 4 7.7.3 4Z"/></svg>';
 export const mark = {
-  mine: (t = 'Mine') => `<span class="mk mk-mine" title="Your knowledge (this browser)"><b>◆</b>${t ? ' ' + esc(t) : ''}</span>`,
-  revised: () => `<span class="mk mk-mine" title="Your version replaces this in the knowledge in effect"><b>◆</b> my version</span>`,
+  mine: (t = 'Mine') => `<span class="mk mk-mine" title="Your knowledge (this browser)">${DIA}${t ? ' ' + esc(t) : ''}</span>`,
+  revised: () => `<span class="mk mk-mine" title="Your version replaces this in the knowledge in effect">${DIA} my version</span>`,
   replaced: () => `<span class="mk mk-repl" title="Replaced by your version; kept unchanged in Preset">replaced by mine</span>`,
   excluded: () => `<span class="mk mk-excl" title="Left out of your knowledge in effect; kept in Preset">left out</span>`,
   lead: () => `<span class="mk mk-lead" title="Historical name matched by spelling only; taxonomy not checked">name match only</span>`,

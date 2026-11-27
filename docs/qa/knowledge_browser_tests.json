@@ -389,7 +389,7 @@
    "detail": ""
   },
   {
-   "name": "U06 Add knowledge reads a short name as a plant name and states that nothing will be invented",
+   "name": "U06 Add knowledge opens beside the canvas (not a modal), reads a short name as a plant name, marks it provisional and invents nothing",
    "ok": true,
    "detail": ""
   },
@@ -451,7 +451,7 @@
   {
    "name": "U18 after reload every change is still in effect (IndexedDB): 152 species (Acer griseum + Eurybia divaricata from the list), my version, the list",
    "ok": true,
-   "detail": "events 6/6 rail Plant Library287152 species · 100 cultivars · 3 placeholders · 32 unconfirmed survey names"
+   "detail": "events 6/6 rail Plant Library287"
   },
   {
    "name": "U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)",
@@ -466,7 +466,7 @@
  ],
  "url": "http://127.0.0.1:8781/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 14.0,
+ "wallSeconds": 33.3,
  "pythonParity": {
   "ok": true,
   "checked": {

@@ -263,7 +263,7 @@ async function uiTests() {
   const dbl = el => el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
   const $ = s => D.querySelector(s); const $$ = s => [...D.querySelectorAll(s)];
   const text = s => ($(s)?.textContent || '').replace(/\s+/g, ' ');
-  check('U01 default workspace: Plant Library network of the 10 full profiles with illustrations; Combined layer; rail counts 285 taxa (150 species · 100 cultivars)', $$('#cbody .node.plant').length === 10 && $$('#cbody .node.plant image').length === 10 && $('#layers [data-l="combined"]').getAttribute('aria-checked') === 'true' && /285/.test(text('[data-col="library"]')) && /150 species · 100 cultivars/.test(text('[data-col="library"]')) && $('#insp').hidden);
+  check('U01 default workspace: Plant Library network of the 10 full profiles with illustrations; Combined layer; rail counts 285 taxa (150 species · 100 cultivars)', $$('#cbody .node.plant').length === 10 && $$('#cbody .node.plant image').length === 10 && $('#layers [data-l="combined"]').getAttribute('aria-checked') === 'true' && /285/.test(text('[data-col="library"]')) && /10\s*\/\s*285/.test(text('#chead .count')) && AN.plantTally(AN.allPlants(A.kb)).species === 150 && $('#insp').hidden);
   const canvasW0 = $('#canvas').getBoundingClientRect().width;
   click($$('#cbody .node.plant').find(g => g.dataset.ent === 'achillea-millefolium')); await sleep(260);
   const cr = $('#canvas').getBoundingClientRect(); const ir = $('#insp').getBoundingClientRect();
@@ -279,17 +279,17 @@ async function uiTests() {
   // add a new plant through the one entry
   A.open('library', 'profiles'); A.openAdd(); await sleep(80);
   const ta = $('#adText'); ta.value = 'Acer griseum'; ta.dispatchEvent(new W.Event('input')); await sleep(60);
-  check('U06 Add knowledge reads a short name as a plant name and states that nothing will be invented', /provisional/.test(text('#adOut')) && /stay unknown/.test(text('#adOut')));
+  check('U06 Add knowledge opens beside the canvas (not a modal), reads a short name as a plant name, marks it provisional and invents nothing', A.add.isOpen && !$('#addp').hidden && $('#insp').hidden && $('#canvas').getBoundingClientRect().right <= $('#addp').getBoundingClientRect().left + 1 && /provisional/.test(text('#adOut')) && /Nothing about it is known/.test(text('#adOut')));
   click($('#adOut [data-addplant]')); await sleep(250);
-  check('U07 adding a new plant: 150 → 151 species; it is marked provisional and yours; the dialog then asks what you know about it', /151 species/.test(text('[data-col="library"]')) && /◆|added/.test(text('[data-col="personal"]')) && D.querySelector('#addDlg').open && $('#adText').placeholder.includes('Acer griseum'));
-  D.querySelector('#addDlg').close(); await sleep(60);
+  check('U07 adding a new plant: 150 → 151 species; it is marked provisional and yours; the dialog then asks what you know about it', AN.plantTally(AN.allPlants(A.kb)).species === 151 && /1/.test(text('[data-col="personal"]')) && A.add.isOpen && $('#adText').placeholder.includes('Acer griseum'));
+  A.add.close(); await sleep(60);
   // knowledge about an existing plant
   A.select({ kind: 'entity', id: 'achillea-millefolium' }); await sleep(80); A.openAdd(); await sleep(80);
   const t2 = $('#adText'); t2.value = 'I prefer Yarrow for low-irrigation plantings in Vancouver; it self-seeds into gravel.'; t2.dispatchEvent(new W.Event('input')); await sleep(80);
   const kindSel = $('#adOut [data-k][aria-checked="true"]')?.dataset.k; const placeSel = $('#adPlace')?.value;
   check('U08 a sentence is read as knowledge in your words: Yarrow linked, “prefer” pre-selects Preference, Vancouver pre-selects the place — all visible and changeable', /Achillea millefolium/.test(text('#adOut .chips')) && kindSel === 'preference' && placeSel === 'place:vancouver', `${kindSel} ${placeSel}`);
   click($('#adOut [data-save]')); await sleep(260);
-  check('U09 the note does not add a plant (still 151 species) and appears at once in the inspector and in Compare (Mine)', /151 species/.test(text('[data-col="library"]')) && /low-irrigation/.test(text('#insp')) && (() => { A.setView('compare'); return /◆ 1/.test(text('#cbody tr[data-key="achillea-millefolium"] td:last-child')); })());
+  check('U09 the note does not add a plant (still 151 species) and appears at once in the inspector and in Compare (Mine)', AN.plantTally(AN.allPlants(A.kb)).species === 151 && /low-irrigation/.test(text('#insp')) && (() => { A.setView('compare'); const c = $('#cbody tr[data-key="achillea-millefolium"] td:last-child'); return !!c.querySelector('.mk-mine .dia') && /1/.test(c.textContent); })());
   // edit my version of a preset record
   A.select({ kind: 'record', id: 'arctostaphylos-uva-ursi:resistances:mobot01' }); await sleep(100);
   click($('#insp [data-act="revise"]')); await sleep(60);
@@ -302,7 +302,7 @@ async function uiTests() {
   A.setLayer('mine'); await sleep(200);
   const fadedPlants = $$('#cbody .node.plant.fade').length; const minePlants = $$('#cbody .node.plant.mine').map(n => n.dataset.ent);
   A.setLayer('preset'); await sleep(200);
-  const presetMine = $$('#cbody .node.plant.mine').length + D.querySelectorAll('#cbody .mk-mine, #cbody .mine-t').length;
+  const presetMine = $$('#cbody .node.plant.mine').length + D.querySelectorAll('#cbody .mk-mine, #cbody .mine-t, #cbody .mine-dot').length;
   A.select({ kind: 'record', id: 'arctostaphylos-uva-ursi:resistances:mobot01' }); await sleep(100);
   const presetRec = text('#insp');
   check('U12 Preset / My knowledge / Combined use one view: My knowledge fades the rest and keeps my plants; Preset shows no personal marks and the original record in effect', fadedPlants >= 6 && minePlants.includes('achillea-millefolium') && minePlants.includes('arctostaphylos-uva-ursi') && presetMine === 0 && !/replaced by mine/.test(presetRec) && /St\. Louis|Missouri/.test(presetRec), `faded ${fadedPlants} mine ${minePlants} presetMine ${presetMine}`);
@@ -327,7 +327,7 @@ async function uiTests() {
   A.open('personal'); await sleep(150);
   check('U15 Personal knowledge lists the added plant, the note, my version against the original, the exclusion+restore and the list with its unlinked row', /Acer griseum/.test(text('#cbody')) && /low-irrigation/.test(text('#cbody')) && $('#cbody .vs') && /not linked/.test(text('#cbody')) && $$('#cbody .timeline .ev').length >= 6);
   A.open('recipes'); await sleep(150);
-  check('U16 Planting recipes: B beds composition draws its 46 real members by plan role, with a ground line before the bulbs', $$('#cbody .m').length >= 46 && $('#cbody .stratum.ground-line') && /46/.test(text('#chead .scope')));
+  check('U16 Planting recipes: B beds composition draws its 46 real members by plan role, with a ground line before the bulbs', $$('#cbody .m').length >= 46 && $('#cbody .stratum.ground-line') && /46/.test(text('#chead .count')));
   A.select({ kind: 'record', id: 'achillea-millefolium:water_drainage:rhs01' }); await sleep(80);
   const det = $('#insp details.details');
   check('U17 technical detail is folded: record ids, licences and original fields live under “Details”, closed by default', det && !det.open && /record id/.test(det.textContent) && !/achillea-millefolium:water_drainage:rhs01/.test([...D.querySelectorAll('#insp .ibody > :not(details)')].map(x => x.textContent).join(' ')));
@@ -335,11 +335,11 @@ async function uiTests() {
   const nEv = W.GPKApp.kb.events.length;
   ({ D, W, A } = await load(''));
   const $2 = s => D.querySelector(s);
-  check('U18 after reload every change is still in effect (IndexedDB): 152 species (Acer griseum + Eurybia divaricata from the list), my version, the list', W.GPKApp.kb.events.length === nEv && /152 species/.test(($2('[data-col="library"]')?.textContent || '')) && W.GPK.searchKnowledge({ query: 'Kinnikinnick summer water', limit: 10, record: false }).results.some(r => r.origin === 'user'), `events ${W.GPKApp.kb.events.length}/${nEv} rail ${($2('[data-col="library"]')?.textContent || '').replace(/\s+/g, ' ')}`);
+  check('U18 after reload every change is still in effect (IndexedDB): 152 species (Acer griseum + Eurybia divaricata from the list), my version, the list', W.GPKApp.kb.events.length === nEv && AN.plantTally(AN.allPlants(W.GPKApp.kb)).species === 152 && /287/.test(($2('[data-col="library"]')?.textContent || '')) && W.GPK.searchKnowledge({ query: 'Kinnikinnick summer water', limit: 10, record: false }).results.some(r => r.origin === 'user'), `events ${W.GPKApp.kb.events.length}/${nEv} rail ${($2('[data-col="library"]')?.textContent || '').replace(/\s+/g, ' ')}`);
   A.open('personal'); await sleep(150);
   for (let i = 0; i < 12; i++) { const b = D.querySelector('#cbody [data-act="undo"]'); if (!b) break; b.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await sleep(120); }
   const live = W.GPKApp.kb.liveEvents().live.filter(e => e.type !== 'undo').length;
-  check('U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)', live === 0 && /150 species/.test(D.querySelector('[data-col="library"]').textContent) && W.GPKApp.kb.counts().active === W.GPKApp.kbBase.counts().active, live);
+  check('U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)', live === 0 && /285/.test(D.querySelector('[data-col="library"]').textContent) && W.GPKApp.kb.counts().active === W.GPKApp.kbBase.counts().active, live);
   check('U20 the LLM query interface on the page is read-only and frozen', Object.isFrozen(W.GPK) && typeof W.GPK.searchKnowledge === 'function' && !('commit' in W.GPK));
 }
 

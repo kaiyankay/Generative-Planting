@@ -432,7 +432,7 @@ function merge(items) {
 export function nodeInfo(kb, id) {
   const S = kb.state;
   if (id === 'me') return { id, kind: 'me', name: 'My knowledge', mine: true };
-  if (id.startsWith('src:')) { const sid = id.slice(4); if (sid === 'survey') return { id, kind: 'survey', name: 'Designer survey (15, anonymous)' }; const s = S.sources.get(sid); return { id, kind: 'source', name: s?.name || sid, short: shortSource(s, sid) }; }
+  if (id.startsWith('src:')) { const sid = id.slice(4); if (sid === 'survey') return { id, kind: 'survey', name: 'Designer survey' }; const s = S.sources.get(sid); return { id, kind: 'source', name: s?.name || sid, short: shortSource(s, sid) }; }
   if (id.startsWith('rn:')) { const r = S.records.get(id.slice(3)); return { id, kind: 'record', name: (r?.statement || '').slice(0, 60), mine: true, recordId: id.slice(3) }; }
   const e = S.entities.get(id); if (!e) return { id, kind: 'unknown', name: id };
   return { id, kind: e.type === 'concept' && e.facet === 'place' ? 'place' : e.type, name: e.name, common: e.commonName || null, mine: e.origin === 'user', status: e.status, plantType: e.plantType || null,

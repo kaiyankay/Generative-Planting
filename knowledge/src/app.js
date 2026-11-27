@@ -52,7 +52,8 @@ class App {
     if (params.get('scope') === 'all') this.lib.coverage = new Set();
     this.fresh = { ids: new Set(), at: 0 };
     this.inspector = new Inspector($('#insp'), this);
-    this.add = new AddDialog($('#addDlg'), this);
+    this.inspector.scopeIds = () => { const l = Library.scope(this).list.filter(f => f.coverage.attrs > 0 || f.contrib.has('added') || f.mine); return l.length <= 60 ? l.map(f => f.id) : []; };
+    this.add = new AddDialog($('#addp'), this);
     this.more = new MoreDialog($('#moreDlg'), this);
     this.bindChrome();
     this.render();
@@ -61,6 +62,9 @@ class App {
     window.GPKApp = this;
     document.documentElement.dataset.ready = '1';
   }
+
+  /** Your changes in effect: live events (an undo cancels its target and is not counted). */
+  mineCount() { return this.kb.liveEvents().live.length; }
 
   /** KB for the current layer: Preset reads the untouched base; My knowledge and Combined read the effective state. */
   kbv() { return this.layer === 'preset' ? this.kbBase : this.kb; }
@@ -105,7 +109,7 @@ class App {
     document.addEventListener('click', e => { if (!e.target.closest('.search')) sug.hidden = true; });
     document.addEventListener('keydown', e => {
       if (e.key === '/' && !e.target.closest('input,textarea,select')) { e.preventDefault(); q.focus(); }
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !e.target.closest('input,textarea')) this.select(null);
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (this.add.isOpen) this.add.close(); else if (!e.target.closest('input,textarea')) this.select(null); }
     });
     new ResizeObserver(() => { clearTimeout(this._rz); this._rz = setTimeout(() => this.renderBody(), 80); }).observe($('#cbody'));
   }
@@ -170,38 +174,29 @@ class App {
   // ---------- rendering ----------
   render() {
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === this.layer)));
-    const d = this.kb.diff(); const n = d.addedEntities.length + d.addedRecords.length + d.revised.length + d.excluded.length;
+    const n = this.mineCount();
     $('#mineN').textContent = n ? String(n) : '';
     this.renderRail(); this.renderHead(); this.renderBody(); this.renderInspector();
   }
 
   renderRail() {
-    const kb = this.kbv(); const S = kb.state;
-    const plants = A.allPlants(kb); const t = A.plantTally(plants);
-    const sv = A.survey(kb); const rc = A.recipes(kb); const rob = A.robertson(kb);
-    const d = this.kb.diff(); const mineN = d.addedEntities.length + d.addedRecords.length + d.revised.length + d.excluded.length;
-    const local = A.localData(kb);
-    const item = (k, nm, num, ds, extra = '') => `<button class="col ${k === 'personal' ? 'personal' : ''}" data-col="${k}" aria-current="${this.col === k}"><span class="nm">${nm}<span class="num">${num}</span></span><span class="ds">${ds}</span></button>${extra}`;
+    const kb = this.kbv();
+    const t = A.plantTally(A.allPlants(kb)); const sv = A.survey(kb); const rc = A.recipes(kb);
+    const mineN = this.mineCount();
+    const item = (k, nm, num, extra = '') => `<button class="col ${k === 'personal' ? 'personal' : ''}" data-col="${k}" aria-current="${this.col === k}"><span class="nm">${nm}<span class="num">${num}</span></span></button>${extra}`;
     const subs = this.col === 'recipes' ? `<div class="subs">${rc.map(r => `<button class="sub" data-sub="${esc(r.id)}" aria-current="${this.sub === r.id}"><span>${esc(r.name)}</span><span class="num">${r.members || '—'}</span></button>`).join('')}</div>` : '';
-    $('#rail').innerHTML = `<h2>Collections</h2>
-      ${item('library', 'Plant Library', fmtN(t.total), `${fmtN(t.species)} species · ${fmtN(t.cultivars)} cultivars${t.placeholders ? ` · ${t.placeholders} placeholders` : ''} · ${t.candidates} unconfirmed survey names`)}
-      ${item('survey', 'Designer survey', sv.respondents, `${sv.statements} statements on ${sv.plants.length} plants · anonymous`)}
-      ${item('research', 'Research', '', `Robertson 1929 flower visitors (${rob.length} plants, name match) · ${A.sourceMatrix(kb, plants.filter(p => p.origins.has('library')).map(p => p.id)).length} curated databases · design literature`)}
-      ${item('recipes', 'Planting recipes', rc.length, 'Oudolf Garden Detroit, plan legends 2019–20', subs)}
-      ${item('local', 'Local data', '', `Metro Vancouver · ${local.records.length} records · water rules, street trees, iNaturalist, E-Flora BC`)}
-      ${item('personal', 'Personal knowledge', mineN || '', mineN ? `${d.addedEntities.length} added · ${d.addedRecords.length} notes & rows · ${d.revised.length} revised · ${d.excluded.length} left out` : 'Nothing yet — what you add, revise or leave out is kept here, apart from the Preset')}
-      <div class="foot">Preset: planting-db ${esc(this.seed.meta.plantingDb.sha.slice(0, 7))}, Detroit plan legends, Robertson 1929, Metro Vancouver water rules. Your knowledge stays in this browser. <button id="railAbout">Sources &amp; access</button></div>`;
+    $('#rail').innerHTML = item('library', 'Plant Library', fmtN(t.total)) + item('survey', 'Designer survey', sv.respondents) + item('research', 'Research', '')
+      + item('recipes', 'Planting recipes', rc.length, subs) + item('local', 'Local data', '') + item('personal', 'Personal knowledge', mineN || '');
     $('#rail').querySelectorAll('[data-col]').forEach(b => b.onclick = () => this.open(b.dataset.col));
     $('#rail').querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { this.sub = b.dataset.sub; if (this.view === 'connections') this.focus = b.dataset.sub; this.sel = null; this.render(); this.syncUrl(); });
-    $('#railAbout').onclick = () => this.more.open('about');
   }
 
   renderHead() {
     const C = COLLECTIONS[this.col]; const m = C.mod;
-    const h = m.head ? m.head(this) : { title: C.title, lede: '', scope: '' };
-    const tabs = C.views.map(([k, l]) => `<button data-v="${k}" aria-pressed="${this.view === k}">${l}</button>`).join('');
-    $('#chead').innerHTML = `<div class="row1"><div><h1>${h.title}</h1>${h.lede ? `<p class="lede">${h.lede}</p>` : ''}</div>${h.scope ? `<div class="scope">${h.scope}</div>` : ''}</div>
-      <div class="views" role="group" aria-label="Views">${tabs}<span class="sep"></span><button data-v="connections" aria-pressed="${this.view === 'connections'}" title="Explore what this collection connects to, across all collections">${icon('graph', 14)} Connections</button></div>`;
+    const h = m.head ? m.head(this) : { title: C.title, count: '' };
+    const tabs = C.views.length > 1 ? C.views.map(([k, l]) => `<button data-v="${k}" aria-pressed="${this.view === k}">${l}</button>`).join('') + '<span class="sep"></span>' : `<button data-v="${C.views[0][0]}" aria-pressed="${this.view === C.views[0][0]}">${C.views[0][1]}</button><span class="sep"></span>`;
+    $('#chead').innerHTML = `<div class="row1"><h1>${h.title}</h1>${h.count != null && h.count !== '' ? `<span class="count" title="${esc(h.countTitle || '')}">${h.count}</span>` : ''}</div>
+      <div class="views" role="group" aria-label="Views">${tabs}<button data-v="connections" aria-pressed="${this.view === 'connections'}">${icon('graph', 14)} Connections</button></div>`;
     $('#chead').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (b.dataset.v === 'connections') { this.focus = this.focus && this.view === 'connections' ? this.focus : this.defaultFocus(); this.trail = []; } this.setView(b.dataset.v); });
   }
 
@@ -216,8 +211,11 @@ class App {
   }
 
   renderInspector() {
-    const on = !!this.sel;
-    $('#work').classList.toggle('with-insp', on);
+    const adding = this.add.isOpen;
+    $('#work').classList.toggle('with-insp', !!this.sel || adding);
+    $('#work').dataset.layer = this.layer;
+    $('#addp').hidden = !adding;
+    if (adding) { $('#insp').hidden = true; return; }
     this.inspector.render();
   }
   markSelection() {
@@ -228,6 +226,12 @@ class App {
     if (key) host.querySelectorAll(`[data-key="${CSS.escape(key)}"]`).forEach(x => x.classList.add('sel'));
     const m = COLLECTIONS[this.col].mod;
     if (this.view === 'connections') Connections.mark?.(this); else m.mark?.(this);
+  }
+
+  /** Mark objects in the canvas without selecting them (e.g. the plants a note being written will attach to). */
+  highlight(ids) {
+    const host = $('#cbody'); host.querySelectorAll('.hl').forEach(x => x.classList.remove('hl'));
+    for (const id of ids || []) host.querySelectorAll(`[data-key="${CSS.escape(id)}"]`).forEach(x => x.classList.add('hl'));
   }
 
   syncUrl() {
@@ -257,20 +261,16 @@ class App {
     if (this.layer === 'preset') this.layer = 'combined';
     this.lastChange = { event: e, delta: { records: after.active - before.active, plants: after.plants.species + after.plants.cultivars - before.plants.species - before.plants.cultivars, links: newEdges - lost } };
     this.render();
-    const parts = [];
-    if (this.lastChange.delta.plants) parts.push(`${this.lastChange.delta.plants > 0 ? '+' : ''}${this.lastChange.delta.plants} plant`);
-    parts.push(`${after.active - before.active >= 0 ? '+' : ''}${after.active - before.active} records in effect`);
-    if (newEdges || lost) parts.push(`+${newEdges} / −${lost} links`);
-    this.toast(`${msg} · ${parts.join(' · ')}`, e.type === 'undo' ? null : () => this.commit({ type: 'undo', target: e.id }, 'Undone'));
+    const dp = this.lastChange.delta.plants;
+    this.toast(dp ? `${msg} · ${dp > 0 ? '+' : ''}${dp} plant` : msg, e.type === 'undo' ? null : () => this.commit({ type: 'undo', target: e.id }, 'Undone'));
     setTimeout(() => { this.fresh = { ids: new Set(), at: 0 }; }, 6000);
     return e;
   }
 
   toast(msg, undo = null) {
-    const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button data-u>Undo</button>' : '') + (this.col !== 'personal' && undo ? '<button data-p>See changes</button>' : ''); t.hidden = false;
+    const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button data-u>Undo</button>' : ''); t.hidden = false;
     t.querySelector('[data-u]')?.addEventListener('click', () => { t.hidden = true; undo(); });
-    t.querySelector('[data-p]')?.addEventListener('click', () => { t.hidden = true; this.open('personal'); });
-    clearTimeout(this._tt); this._tt = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 4000);
+    clearTimeout(this._tt); this._tt = setTimeout(() => { t.hidden = true; }, undo ? 7000 : 3500);
   }
 
   openAdd(ctx = {}) {

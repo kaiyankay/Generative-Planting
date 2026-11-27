@@ -7,7 +7,7 @@ export class MoreDialog {
   constructor(dlg, app) { this.d = dlg; this.app = app; this.tab = 'llm'; }
   open(tab = this.tab) {
     this.tab = tab;
-    this.d.innerHTML = `<div class="dhead"><h3>Data &amp; access</h3><p>How the same knowledge is read by software, where it comes from, and what it is built on.</p>
+    this.d.innerHTML = `<div class="dhead"><h3>Data &amp; access</h3>
       <div class="dtabs">${[['llm', 'LLM access'], ['sources', 'Sources & licences'], ['about', 'About this data']].map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === this.tab}">${l}</button>`).join('')}</div>
       <button class="iconbtn x" data-x aria-label="Close">${icon('close', 16)}</button></div><div class="dbody" id="mBody"></div>`;
     this.d.querySelector('[data-x]').onclick = () => this.d.close();
@@ -20,11 +20,11 @@ export class MoreDialog {
     const A_ = this.app; const kb = A_.kb; const host = this.d.querySelector('#mBody');
     const places = [...kb.state.entities.values()].filter(e => e.facet === 'place');
     const last = this._rq || { query: 'Yarrow water irrigation Vancouver', place: 'place:vancouver' };
-    host.innerHTML = `<p style="margin:0 0 12px;color:var(--ink-2)"><span class="mono">searchKnowledge()</span> over the knowledge in effect (Preset + your layer) — the call a future LLM tool would make. It returns records with ids, values, sources, place and status, and lists known plants with no records; it writes no answer. No model is connected. The same call is on this page as <span class="mono">window.GPK</span> and in Python as <span class="mono">tools/knowledge/kq.py</span>.</p>
+    host.innerHTML = `<p style="margin:0 0 12px;color:var(--ink-2)">What an LLM tool would receive from the knowledge in effect: records, sources, place match, flags. No model is connected. <span class="dim">window.GPK · tools/knowledge/kq.py</span></p>
       <div class="form" style="grid-template-columns:2fr 1fr auto;display:grid;align-items:end;gap:14px"><label>Query<input id="rqQ" value="${esc(last.query)}"></label>
         <label>Project place<select id="rqP"><option value="">none</option>${places.map(p => `<option value="${esc(p.id)}" ${p.id === last.place ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
         <button class="btn primary" id="rqGo">Run</button></div>
-      <div style="margin-top:10px;font-size:12px" class="dim">Compare with an earlier run: <select id="rqCmp" style="border:0;border-bottom:1px solid var(--rule-2)"><option value="">—</option>${kb.traces.slice().reverse().map(t => `<option value="${esc(t.id)}">${esc(fmtTime(t.at))} · “${esc(trim(t.query, 28))}” · ${t.returnedRecordIds.length} ids</option>`).join('')}</select></div>
+      <div style="margin-top:10px;font-size:12px" class="dim">Compare with <select id="rqCmp" style="border:0;border-bottom:1px solid var(--rule-2)"><option value="">—</option>${kb.traces.slice().reverse().map(t => `<option value="${esc(t.id)}">${esc(fmtTime(t.at))} · “${esc(trim(t.query, 28))}” · ${t.returnedRecordIds.length} ids</option>`).join('')}</select></div>
       <div id="rqOut"></div>`;
     const run = () => {
       this._rq = { query: host.querySelector('#rqQ').value, place: host.querySelector('#rqP').value };
@@ -53,8 +53,8 @@ export class MoreDialog {
     const kb = this.app.kb; const host = this.d.querySelector('#mBody');
     const used = new Map(); for (const r of kb.state.records.values()) { const s = r.sourceRefs?.[0]?.sourceId; if (s) used.set(s, (used.get(s) || 0) + 1); }
     const list = [...kb.state.sources.values()].filter(s => !s.id.startsWith('survey-r') && used.get(s.id)).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
-    host.innerHTML = `<p style="margin:0 0 10px;color:var(--ink-2)">Every record cites a source. The 15 survey respondents are listed as one anonymous source here; their roles are in each statement's details.</p><table class="tbl"><thead><tr><th>Source</th><th>Records</th><th>Region</th><th>Licence / terms</th></tr></thead><tbody>${list.map(s => `<tr><td>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)}<br><span class="dim">${esc(s.type || '')}</span></td><td class="num">${used.get(s.id)}</td><td>${esc((s.geo_specificity || '').replace(/_/g, ' '))}</td><td style="font-size:11.5px">${esc(trim(s.licence || s.use || '—', 220))}</td></tr>`).join('')}</tbody></table>
-      <p class="note warn">Local research only, not for publication until confirmed: the digitised Robertson 1929 table (no licence file) and the verbatim Metro Vancouver quotes (reuse terms to confirm). Course slides and their lists are never part of this data.</p>`;
+    host.innerHTML = `<table class="tbl"><thead><tr><th>Source</th><th>Records</th><th>Region</th><th>Licence / terms</th></tr></thead><tbody>${list.map(s => `<tr><td>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)}<br><span class="dim">${esc(s.type || '')}</span></td><td class="num">${used.get(s.id)}</td><td>${esc((s.geo_specificity || '').replace(/_/g, ' '))}</td><td style="font-size:11.5px">${esc(trim(s.licence || s.use || '—', 220))}</td></tr>`).join('')}</tbody></table>
+      <p class="note">Not for publication until confirmed: the digitised Robertson 1929 table (no licence file) and the verbatim Metro Vancouver quotes.</p>`;
   }
 
   about() {

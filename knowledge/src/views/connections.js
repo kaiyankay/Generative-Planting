@@ -31,30 +31,27 @@ export function render(host, app) {
   const total = items.length; const recs = new Set(items.flatMap(i => i.recordIds)).size;
   const crumbs = app.trail.slice(-5).map(id => `<button data-go="${esc(id)}">${nameOf(kb, id)}</button><span class="dim">›</span>`).join('');
   host.innerHTML = `<div class="netwrap">
-    <div class="netbar"><div class="crumbs">${crumbs}<span class="cur">${nameOf(kb, focus)}</span></div>
-      <span class="dim">${total} connected objects · ${recs} records behind them · click to inspect, double-click to centre</span>${[...app._open].some(k => k.startsWith(focus + '|')) ? '<button class="btn small quiet" data-fold>Fold groups</button>' : ''}
-      <span style="margin-left:auto" class="crumbs"><span class="dim">Start from</span>${QUICK.map(([id, l]) => `<button data-go="${esc(id)}">${esc(l)}</button>`).join('')}</span></div>
-    <div class="netcanvas" id="cc"></div>
-    <div class="netbar legend" style="border-top:1px solid var(--rule);border-bottom:0"><span><span class="sw"></span>stated in records (thicker = more records)</span><span><span class="sw dashed"></span>listed together by a designer</span><span><span class="sw dotted"></span>name match only (research lead) · identity link</span>${app.layer !== 'preset' ? '<span><span class="sw mine"></span>◆ my knowledge</span>' : ''}
-      <span>${shapeKey()}</span></div></div>`;
+    <div class="netbar"><div class="crumbs">${crumbs}<span class="cur">${nameOf(kb, focus)}</span></div>${[...app._open].some(k => k.startsWith(focus + '|')) ? '<button class="btn small quiet" data-fold style="margin-left:auto">Fold</button>' : ''}</div>
+    <div class="netcanvas" id="cc"></div></div>`;
   const cc = host.querySelector('#cc');
   const W = Math.max(520, cc.clientWidth), H = Math.max(360, cc.clientHeight);
-  if (!items.length) { cc.innerHTML = `<div class="empty"><b>${nameOf(kb, focus)}</b> has no recorded connections${app.layer === 'preset' && focus === 'me' ? ' in the Preset (your knowledge is not part of it)' : ''}.${focus === 'me' ? ' Add a plant, a note or a list and it will appear here.' : ''}</div>`; bindBar(host, app); return; }
+  if (!items.length) { cc.innerHTML = `<div class="empty">${focus === 'me' ? (app.layer === 'preset' ? 'The Preset holds none of your knowledge.' : 'Nothing of yours yet.') : 'No recorded connections.'}</div>`; bindBar(host, app); return; }
   const cx = W / 2, cy = H / 2; const R = Math.min(W * .36, H * .38);
-  const weights = gkeys.map(g => Math.max(2.4, shown.get(g).length + 1.6 + (!shown.get(g)[0]?.agg && groups.get(g).length > shown.get(g).length ? 1 : 0)));
+  // angular room by drawn size: an illustrated plant needs more than a dot
+  const unit = it => { if (it.agg) return 1.2; const e = kb.state.entities.get(it.id); return e?.seedSet === 'planting-db-10' ? 2.2 : A.isPlant(e) ? 1.5 : 1.15; };
+  const weights = gkeys.map(g => Math.max(2.4, shown.get(g).reduce((a, it) => a + unit(it), 0) + 1.4 + (!shown.get(g)[0]?.agg && groups.get(g).length > shown.get(g).length ? 1 : 0)));
   const sum = weights.reduce((a, b) => a + b, 0);
   let ang = -Math.PI / 2 - Math.PI * weights[0] / sum;
   let s = `<svg class="net" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
   const nodesSvg = []; const labels = [];
   gkeys.forEach((g, gi) => {
     const span = 2 * Math.PI * weights[gi] / sum; const list = shown.get(g); const more = list[0]?.agg ? 0 : groups.get(g).length - list.length;
-    const a0 = ang + span * .5 / (list.length + 1.6 + (more ? 1 : 0)) * 1.6 / 2;
-    const step = span / (list.length + 1.6 + (more ? 1 : 0));
+    const step = span / weights[gi]; let cum = .7;
     const mid = ang + span / 2;
     const gl = [cx + (R + 46) * Math.cos(mid), cy + (R + 46) * Math.sin(mid) + 4];
     labels.push(list[0]?.agg ? '' : `<text class="grp-l" x="${gl[0].toFixed(1)}" y="${gl[1].toFixed(1)}" text-anchor="${Math.cos(mid) > .3 ? 'start' : Math.cos(mid) < -.3 ? 'end' : 'middle'}">${esc(g)} · ${groups.get(g).length}</text>`);
     list.forEach((it, i) => {
-      const a = ang + step * (i + 1.3); const r = R * (list.length > 3 ? (i % 2 ? .8 : 1) : .92) + (h01(String(it.id)) - .5) * 10;
+      const u = unit(it); const a = ang + step * (cum + u / 2); cum += u; const r = R * (list.length > 2 ? (i % 2 ? .8 : 1) : .92) + (h01(String(it.id)) - .5) * 10;
       const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
       const info = it.agg ? { id: it.id, kind: 'agg', name: `${it.group.replace('Attributes · ', '')} · ${groups.get(it.group).length}` } : it.kind === 'record' ? { id: it.id, kind: 'record', name: it.name || 'note', mine: true } : A.nodeInfo(kb, it.id);
       const w = Math.min(5, .8 + Math.sqrt(it.weight) * .55);
@@ -64,7 +61,7 @@ export function render(host, app) {
       s += `<line class="edge ${style} ${it.mine && app.layer !== 'preset' ? 'mine' : ''} ${dim}" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${theme ? THEME_COLOR[theme] : 'var(--ink-4)'}" stroke-width="${w.toFixed(2)}"/><line class="hit" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" data-edge="${esc(g)}|${esc(it.id)}"/>`;
       nodesSvg.push(nodeSvg(kb, info, x, y, a, dim, it, theme));
     });
-    if (more) { const a = ang + step * (list.length + 1.3); const x = cx + R * .92 * Math.cos(a), y = cy + R * .92 * Math.sin(a);
+    if (more) { const a = ang + step * (cum + .5); const x = cx + R * .92 * Math.cos(a), y = cy + R * .92 * Math.sin(a);
       nodesSvg.push(`<g class="node" data-more="${esc(g)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="13" fill="var(--paper)" stroke="var(--ink-3)" stroke-dasharray="2 2"/><text y="4" text-anchor="middle" class="num" style="font:500 10px var(--f-mono)">+${more}</text></g>`); }
     ang += span;
   });
@@ -77,14 +74,14 @@ export function render(host, app) {
     const g = ev.target.closest('.node'); const hit = ev.target.closest('.hit');
     if (g?.dataset.more) { app._open.add(focus + '|' + g.dataset.more); app.renderBody(); return; }
     if (g?.dataset.id?.startsWith('agg:')) { app._open.add(focus + '|' + g.dataset.id.slice(4)); app.renderBody(); return; }
-    if (g?.dataset.id) return selectNode(app, g.dataset.id);
+    if (g?.dataset.id) { if (app.sel?.id === g.dataset.id && g.dataset.id !== focus && !/^(rn|agg):/.test(g.dataset.id)) return app.explore(g.dataset.id); return selectNode(app, g.dataset.id); }
     if (hit) { const [grp, id] = hit.dataset.edge.split('|'); const it = items.find(x => x.group === grp && String(x.id) === id);
       if (it) app.select({ kind: 'evidence', title: `${nameText(kb, focus)} — ${it.label} — ${nameText(kb, id)}`, sub: `${it.recordIds.length} record${it.recordIds.length === 1 ? '' : 's'} behind this link${it.style === 'identity' ? ' (an identity link: records about one are not copied to the other)' : ''}.`, recordIds: it.recordIds, key: 'edge:' + id }); return; }
     if (!g) app.select(null);
   });
   svg.addEventListener('dblclick', ev => { const g = ev.target.closest('.node'); if (g?.dataset.id && !/^(rn|agg):/.test(g.dataset.id)) app.explore(g.dataset.id); });
   svg.addEventListener('mouseover', ev => { const g = ev.target.closest('.node[data-id]'); if (!g) return; const it = items.find(x => String(x.id) === g.dataset.id);
-    const r = g.getBoundingClientRect(); const pr = cc.getBoundingClientRect(); tip.innerHTML = `<b>${nameOf(kb, g.dataset.id)}</b><br>${esc(it ? it.label : 'centre')}${it ? ` · ${it.weight} record${it.weight === 1 ? '' : 's'}` : ''}`; tip.hidden = false; tip.style.left = Math.min(pr.width - 300, r.right - pr.left + 6) + 'px'; tip.style.top = (r.top - pr.top) + 'px'; });
+    const r = g.getBoundingClientRect(); const pr = cc.getBoundingClientRect(); tip.innerHTML = `<b>${nameOf(kb, g.dataset.id)}</b><br>${esc(it ? it.label : '')}${it ? ` · ${it.weight} record${it.weight === 1 ? '' : 's'}` : ''}${it && !it.agg && g.dataset.id !== focus ? '<br><span class="dim">click again to centre</span>' : ''}`; tip.hidden = false; tip.style.left = Math.min(pr.width - 300, r.right - pr.left + 6) + 'px'; tip.style.top = (r.top - pr.top) + 'px'; });
   svg.addEventListener('mouseout', ev => { if (!ev.relatedTarget?.closest?.('.node')) tip.hidden = true; });
   bindBar(host, app);
   app.markSelection();
@@ -117,10 +114,6 @@ function shape(kind, mine, r = 7) {
     case 'agg': return `<circle r="${r * 1.5}" fill="var(--paper)" stroke="currentColor"/><circle cx="-3.5" r="1.6" fill="currentColor"/><circle r="1.6" fill="currentColor"/><circle cx="3.5" r="1.6" fill="currentColor"/>`;
     default: return `<circle r="${r * .6}" fill="var(--paper)" stroke="var(--ink-3)"/>`;
   }
-}
-function shapeKey() {
-  const k = [['planting_system', 'recipe'], ['dataset', 'dataset'], ['survey', 'survey'], ['source', 'source'], ['place', 'place'], ['concept', 'attribute'], ['record', 'my note']];
-  return k.map(([kind, l]) => `<svg width="16" height="14" style="vertical-align:-3px;margin:0 3px 0 8px;overflow:visible"><g transform="translate(8,7)" style="color:var(--ink-3)">${shape(kind, false, 5)}</g></svg>${l}`).join('');
 }
 function nodeSvg(kb, n, x, y, a, dim, it, theme) {
   const right = Math.cos(a) >= 0; const lx = right ? 1 : -1;

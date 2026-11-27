@@ -1,7 +1,7 @@
 // Compare: fast reading across plants. Every column is a small chart with a real meaning (range, scale, months, count);
 // the records behind a cell open in the inspector. A cultivar shows its species' knowledge only as "via species" (dashed / hatched).
 import * as A from '../analysis.js';
-import { esc, sci, plantVisual, monthStrip, mark } from '../ui.js';
+import { esc, sci, plantVisual, monthStrip, mark, DIA } from '../ui.js';
 
 export const COLS = [
   ['height', 'Height', 'mature, m · bar per source'],
@@ -41,7 +41,7 @@ export function compareTable(app, ids, { roleOf = null, empty = '' } = {}) {
   const maxH = Math.min(40, Math.max(5, ...rows.flatMap(r => [...(r.own.heights.length ? r.own.heights : r.viaSpecies?.heights || []).map(h => h.max), ...r.own.localH.map(h => h.p90 || h.median)])));
   const maxV = Math.max(1, ...rows.map(r => (r.own.robertson || r.viaSpecies?.robertson)?.taxa || 0));
   const mineOnly = app.mineMode;
-  const head = `<tr><th>Taxon${roleOf ? '<small>drawing role in this recipe</small>' : '<small>common · scientific</small>'}</th>${COLS.map(([k, l, s]) => `<th>${l}<small>${k === 'height' ? `0 — ${Math.round(maxH)} m` : s}</small></th>`).join('')}</tr>`;
+  const head = `<tr><th></th>${COLS.map(([k, l, s]) => `<th>${l}${k === 'height' ? `<small>0 — ${Math.round(maxH)} m</small>` : k === 'flower' ? `<small>${s}</small>` : ''}</th>`).join('')}</tr>`;
   const body = rows.map(r => {
     const e = kb.state.entities.get(r.id);
     const v = r.own; const via = r.viaSpecies;
@@ -58,16 +58,16 @@ export function compareTable(app, ids, { roleOf = null, empty = '' } = {}) {
     const cell = (k, html) => `<td class="c ${html ? '' : 'gap'}" data-cell="${esc(r.id)}|${k}">${html || '<span class="gap">—</span>'}</td>`;
     return `<tr data-key="${esc(r.id)}" class="${dimRow ? 'dimrow' : ''}" style="${dimRow ? 'opacity:.35' : ''}">
       <td><div class="tx" data-ent="${esc(r.id)}">${plantVisual(e, 30)}<div>${e.commonName ? `<span class="pl-c">${esc(e.commonName)}</span>` : ''}<span class="pl-s">${sci(e.name)}</span>
-        <span class="dim" style="font-size:10.5px">${roleOf ? esc(roleOf(r.id)) : ''}${r.species ? (roleOf ? ' · ' : '') + 'cultivar of ' + sci(kb.label(r.species)) : ''}${e.status === 'placeholder' ? ' ' + mark.placeholder() : e.status === 'candidate' ? ' ' + mark.candidate() : e.origin === 'user' ? ' ' + mark.provisional() : ''}</span></div></div></td>
+        <span class="dim" style="font-size:10.5px">${roleOf ? esc(roleOf(r.id)) : ''}${e.status === 'placeholder' ? ' ' + mark.placeholder() : e.status === 'candidate' ? ' ' + mark.candidate() : e.origin === 'user' ? ' ' + mark.provisional() : ''}</span></div></div></td>
       ${cell('height', H ? heightBars(H.val, maxH, H.via) : '')}
       ${cell('light', L ? lightMarks(L.val, L.via) : '')}
       ${cell('water', W ? waterScale(W.val, W.via) : '')}
-      ${cell('flower', F ? monthStrip(F.val, { cls: F.via ? 'via' : '', w: 120, h: 9 }) + (F.via ? '<span class="mk mk-via">via species</span>' : '') : '')}
-      ${cell('native', N ? `<span${N.via ? ' class="mk-via"' : ''}>${esc(N.val)}${N.via ? ' (species)' : ''}</span>` : '')}
+      ${cell('flower', F ? monthStrip(F.val, { cls: F.via ? 'via' : '', w: 120, h: 9 })  : '')}
+      ${cell('native', N ? `<span${N.via ? ' class="mk-via"' : ''}>${esc(N.val)}</span>` : '')}
       ${cell('designers', D ? dots(D.val, D.via) : '')}
       ${cell('visitors', Rb ? visitorBar(Rb.val, maxV, Rb.via) : '')}
       ${cell('recipes', r.recipes ? `<span class="num">${r.recipes}</span>` : '')}
-      ${cell('mine', r.mine ? `<span class="mk mk-mine"><b>◆</b> ${r.mine}</span>` : '')}</tr>`;
+      ${cell('mine', r.mine ? `<span class="mk mk-mine">${DIA} ${r.mine}</span>` : '')}</tr>`;
   }).join('');
   return `<table class="cmp"><thead>${head}</thead><tbody>${body || `<tr><td colspan="10" class="dim" style="padding:20px">${empty || 'No plants in this scope.'}</td></tr>`}</tbody></table>`;
 }
@@ -88,4 +88,4 @@ function waterScale(w, via) {
   return `<svg class="mini" width="74" height="12" aria-hidden="true"><line x1="4" x2="70" y1="6" y2="6" stroke="var(--rule-2)"/>${steps.map((s, i) => { const x = 4 + i * 22; const hit = w.find(q => q.c === 'water:' + s); return `<circle cx="${x}" cy="6" r="${hit ? 2.5 + Math.min(3, hit.sources) : 2}" fill="${hit ? (via ? 'var(--paper)' : 'var(--c-water)') : 'var(--paper)'}" stroke="${hit ? 'var(--c-water)' : 'var(--rule-2)'}" ${via && hit ? 'stroke-dasharray="1.5 1.5"' : ''}/>`; }).join('')}${wide ? '<path d="M4 11h66" stroke="var(--c-water)" stroke-dasharray="2 2"/>' : ''}</svg>`;
 }
 function dots(n, via) { return `<svg class="mini" width="${Math.min(15, n) * 7 + 2}" height="10" aria-hidden="true">${Array.from({ length: Math.min(15, n) }, (_, i) => `<circle cx="${4 + i * 7}" cy="5" r="2.6" fill="${via ? 'none' : 'var(--ink-2)'}" stroke="var(--ink-2)"/>`).join('')}</svg><span class="num dim"> ${n}</span>`; }
-function visitorBar(r, max, via) { const w = Math.max(2, 70 * r.taxa / max); return `<svg class="mini" width="74" height="9" aria-hidden="true"><rect x=".5" y=".5" width="${w}" height="8" fill="none" stroke="var(--botanic-ink)" stroke-dasharray="2 1.5"/></svg><span class="num"> ${r.taxa}</span>${via ? ' <span class="mk mk-via">species</span>' : ''}`; }
+function visitorBar(r, max, via) { const w = Math.max(2, 70 * r.taxa / max); return `<svg class="mini" width="74" height="9" aria-hidden="true"><rect x=".5" y=".5" width="${w}" height="8" fill="none" stroke="var(--botanic-ink)" stroke-dasharray="2 1.5"/></svg><span class="num"> ${r.taxa}</span>`; }
