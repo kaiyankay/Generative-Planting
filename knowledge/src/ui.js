@@ -128,6 +128,7 @@ const I = {
   chevron: '<path d="m7 4 6 6-6 6"/>',
   down: '<path d="m4 7 6 6 6-6"/>',
   file: '<path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5"/>',
+  ask: '<path d="M3.5 4.5h13v8.5H9.5L6 16v-3H3.5z"/>',
 };
 export function icon(n, s = 16) { return `<svg class="ic" viewBox="0 0 20 20" width="${s}" height="${s}" aria-hidden="true">${I[n] || ''}</svg>`; }
 

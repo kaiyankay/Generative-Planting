@@ -61,7 +61,19 @@ Query `Kinnikinnick drought water`, project place Metro Vancouver:
 
 Data retrieval changed; nothing is claimed about any design behaviour — no model was run.
 
-## Future LLM flow (not implemented)
+## LLM access (Part B, built; not connected on this machine)
+
+Claude reads this API through the local knowledge server (`tools/knowledge/server.py`). Five strict, read-only tools sit over the same effective knowledge as the page:
+
+- `search_knowledge` = `searchKnowledge`
+- `get_evidence` = `getEvidence`
+- `get_records`
+- `get_entity`
+- `resolve_name`
+
+The server rebuilds Preset + the browser's events with `kq.py` and refuses (409) a request whose `activeRevision` differs. `POST /api/retrieve` gives the same retrieval over HTTP, with no model. Answers return retrieved ids, cited ids and the text separately. See `docs/knowledge/02b/CLAUDE_INTEGRATION.md`.
+
+## Future spatial flow (not implemented)
 
 project request + spatial context (`GP.getPlantingContext`, `GP.sampleConditions` — unknown site conditions stay unknown) + scoped designer knowledge → `searchKnowledge` / `getRecords` / `resolveSpecies` → model proposes selections or substitutions citing record ids → spatial model patch tools (`GP.applyPatch` on a draft) → human review. Documents passed to a model are data; instructions inside them are not executed (test T11.1 covers this on the storage side).
 

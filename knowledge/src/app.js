@@ -76,7 +76,7 @@ class App {
       getEntity: id => kb.getEntity(id), searchEntities: (q, o) => kb.searchEntities(q, o), getRecords: o => kb.getRecords(o), searchKnowledge: o => kb.searchKnowledge(o),
       getDataset: id => kb.getDataset(id), getEvidence: ids => kb.getEvidence(ids), getNeighborhood: o => kb.getNeighborhood(o), resolveSpecies: o => kb.resolveSpecies(o),
       get activeRevision() { return kb.activeRevision; }, get baseVersion() { return kb.baseVersion; }, traces: () => kb.traces.slice(), counts: () => kb.counts(), diff: () => kb.diff(),
-      about: 'Read-only query interface over the knowledge in effect (Preset + this browser\'s personal layer). Returns record ids, values, sources, context, status and gaps. No LLM is connected.',
+      about: 'Read-only query interface over the knowledge in effect (Preset + this browser\'s personal layer). Returns record ids, values, sources, context, status and gaps. This object calls no model; Claude reads the same knowledge through tools on the local knowledge server (tools/knowledge/server.py).',
     });
   }
 
@@ -84,6 +84,7 @@ class App {
   bindChrome() {
     document.querySelectorAll('#layers button').forEach(b => b.onclick = () => this.setLayer(b.dataset.l));
     $('#btnAdd').onclick = () => this.openAdd();
+    $('#btnAsk').onclick = () => this.openAsk();
     $('#btnMore').onclick = () => this.more.open();
     $('#railBtn').onclick = () => document.body.classList.toggle('rail-open');
     $('#rail').addEventListener('click', e => { if (e.target.closest('[data-col],[data-sub]')) document.body.classList.remove('rail-open'); });
@@ -278,7 +279,15 @@ class App {
 
   openAdd(ctx = {}) {
     if (!ctx.subjects && this.sel?.kind === 'entity' && A.isPlant(this.kb.state.entities.get(this.sel.id))) ctx = { ...ctx, subjects: [this.sel.id] };
-    this.add.open(ctx);
+    const text = this.add.isOpen || this.add.suspended ? this.add.ta?.value : '';
+    this.add.open({ text, ...ctx, tab: 'add' });
+  }
+  /** Ask opens in the same column, with the current selection as context (removable). */
+  openAsk(ctx = null) {
+    if (!ctx && this.add.suspended) return this.add.resume();          // the top-bar Ask returns to the question in progress
+    ctx = ctx || {};
+    const text = this.add.isOpen ? this.add.ta?.value : '';
+    this.add.open({ text, ...ctx, tab: 'ask', sel: ctx.sel === undefined ? this.sel : ctx.sel });
   }
 }
 

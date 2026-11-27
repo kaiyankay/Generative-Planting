@@ -199,6 +199,7 @@ async function main() {
   // ---------------- T10 real interface ----------------
   await uiTests();
   await uiTestsA();
+  await uiTestsB();
 
   const summary = { total: results.length, ok: results.filter(r => r.ok).length, skipped: results.filter(r => r.skipped).length, results, parity };
   document.getElementById('summary').dataset.json = JSON.stringify(summary);
@@ -429,6 +430,111 @@ async function uiTestsA() {
   fr.style.width = '720px'; await sleep(300); A.select({ kind: 'entity', id: 'achillea-millefolium' }); await sleep(200);
   check('A20 phone-sized window (720 px): the inspector takes the screen instead of squeezing the canvas', W.getComputedStyle(D.querySelector('#canvas')).display === 'none' && !D.querySelector('#insp').hidden);
   fr.style.width = '1440px'; A.select(null); await sleep(150);
+}
+
+// ---------------- Part B (Claude integration): Ask and Add share one composer; retrieval and the server read the same knowledge ----------------
+// No model is called here. Where an answer or an extraction preview is needed to test the interface, a FIXTURE is used and labelled
+// as such (model: 'TEST FIXTURE — not model output'); it is never shown as Claude's.
+async function uiTestsB() {
+  const fr = document.getElementById('ui');
+  fr.style.width = '1440px';
+  fr.src = 'index.html?db=gp-knowledge-test-uib&fresh=1'; await sleep(150);
+  for (let i = 0; i < 300 && fr.contentDocument?.documentElement?.dataset.ready !== '1'; i++) await sleep(100); await sleep(250);
+  const D = fr.contentDocument, W = fr.contentWindow, A = W.GPKApp;
+  const $ = s => D.querySelector(s), $$ = s => [...D.querySelectorAll(s)];
+  const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new W.Event('input', { bubbles: true })); };
+  const post = (path, body, headers = {}) => W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }));
+  const FIX = 'TEST FIXTURE — not model output';
+  const status = await W.fetch('/api/llm/status').then(r => r.json());
+
+  // B01 Ask opens on demand in the right column, from the inspector, with the selection as context
+  A.select({ kind: 'entity', id: 'arctostaphylos-uva-ursi' }); await sleep(200);
+  const cols0 = W.getComputedStyle($('#work')).gridTemplateColumns.split(' ').length;
+  click($('#insp [data-act="ask"]')); await sleep(250);
+  check('B01 "Ask about this" opens Ask in the inspector column (no extra panel), with the selected plant as removable context', A.add.isOpen && A.add.tab === 'ask' && $('#insp').hidden && !$('#addp').hidden
+    && W.getComputedStyle($('#work')).gridTemplateColumns.split(' ').length === cols0 && /Arctostaphylos|uva-ursi|Kinnikinnick/i.test($('.askctx .selc')?.textContent || ''), `${cols0} columns`);
+  // B02 one text box for Add and Ask
+  type($('#adText'), 'Kinnikinnick dry sunny slope Vancouver'); click($('[data-tab="add"]')); await sleep(120);
+  const kept = $('#adText').value; click($('[data-tab="ask"]')); await sleep(120);
+  check('B02 Add and Ask share one text box: what was typed stays when switching', kept === 'Kinnikinnick dry sunny slope Vancouver' && $('#adText').value === kept && A.add.tab === 'ask');
+  // B03 Retrieve is the real local retrieval
+  click($('[data-retrieve]')); await sleep(900);
+  const local = A.kbv().searchKnowledge({ query: kept, limit: 12, record: false }).returnedRecordIds;
+  const shown = $$('#askOut .askblk:last-child .ri').map(x => x.dataset.rec);
+  check('B03 Retrieve lists exactly what window.GPK retrieval returns for the question (same ids, same order)', shown.length === local.length && shown.every((id, i) => id === local[i]) && local.length > 0, `${shown.length} vs ${local.length}`);
+  // B04 the server reads the same knowledge version as the canvas (Combined with personal events)
+  check('B04 the knowledge server rebuilt the same version from the browser\'s events and returned the same records', /same version and returned the same 12/.test($('.srvchk')?.textContent || ''), $('.srvchk')?.textContent);
+  const ev = A.commit((await import('./ingest.js')).makeNote(A.kb, { text: 'Kinnikinnick sulked on our north slope; fine on the dry south bank.', subjectIds: ['arctostaphylos-uva-ursi'], kind: 'observation', place: 'place:vancouver' }), 'test');
+  const rv = await post('/api/retrieve', { query: 'Kinnikinnick slope', limit: 20, layer: 'combined', activeRevision: A.kb.activeRevision, events: A.kb.events });
+  const rvP = await post('/api/retrieve', { query: 'Kinnikinnick slope', limit: 20, layer: 'preset', activeRevision: A.kbBase.activeRevision, events: [] });
+  const jsC = A.kb.searchKnowledge({ query: 'Kinnikinnick slope', limit: 20, record: false }).returnedRecordIds, jsP = A.kbBase.searchKnowledge({ query: 'Kinnikinnick slope', limit: 20, record: false }).returnedRecordIds;
+  check('B05 with my note added, server retrieval = browser retrieval for Combined (includes the note) and for Preset (excludes it)', !!ev && rv.status === 200 && rv.body.activeRevision === A.kb.activeRevision && JSON.stringify(rv.body.returnedRecordIds) === JSON.stringify(jsC) && jsC.includes(ev.record.id)
+    && rvP.status === 200 && JSON.stringify(rvP.body.returnedRecordIds) === JSON.stringify(jsP) && !jsP.includes(ev.record.id), `${rv.status}/${rvP.status}`);
+  const bad = await post('/api/retrieve', { query: 'x', layer: 'combined', activeRevision: A.kbBase.activeRevision, events: A.kb.events });
+  check('B06 a request whose revision differs from what the server rebuilds is refused (409), so Claude never reads another version', bad.status === 409 && bad.body.server === A.kb.activeRevision);
+  // B07 connection state is shown as the server reports it; no answer without a connection
+  A.openAsk(); await sleep(400);
+  const connTxt = $('.conn')?.textContent || ''; const askBtn = $('[data-ask]');
+  check('B07 connection state matches the server (SDK, credentials, authorisation); "Ask Claude" is enabled only when connected', !!$('#adText').value.trim() && (status.connected ? !askBtn.disabled && /· connected/.test(connTxt)
+    : askBtn.disabled && /not connected/.test(connTxt) && status.checks.filter(c => !c.ok).every(c => connTxt.includes(c.detail))), connTxt.slice(0, 160));
+  check('B08 the panel says what would be sent to Anthropic (own notes included; licence-restricted text stays local; key stays in the server)', /What is sent to Anthropic/.test(connTxt) && /own notes/.test($('.conn details.sent').textContent) && /Robertson table rows stay/.test($('.conn details.sent').textContent));
+  if (!status.connected) {
+    const na = await post('/api/ask', { question: 'Is Kinnikinnick suitable for a dry slope?', layer: 'combined', activeRevision: A.kb.activeRevision, events: A.kb.events });
+    check('B09 not connected: /api/ask answers "not_connected" with the reasons and no answer text (nothing imitates a reply)', na.status === 200 && na.body.status === 'not_connected' && !('answer' in na.body) && na.body.connection.checks.length === 3);
+  } else skip('B09 not-connected /api/ask', 'Claude is connected on this machine — the not-connected path cannot be exercised here');
+  // B10 answer rendering (parser fixture, not model output)
+  const { renderAnswer } = await import('./ask.js');
+  const fxText = `[${FIX}] **Short answer**\n- Dry, sunny banks suit it [[record:arctostaphylos-uva-ursi:water_drainage:mobot01]] [[record:${ev.record.id}]]\n- See [[entity:arctostaphylos-uva-ursi|Kinnikinnick]] and [[record:not-a-record]]`;
+  const ra = renderAnswer(fxText, A.kb);
+  const tmp = D.createElement('div'); tmp.innerHTML = ra.html;
+  check('B10 answer references: records become numbered citations, plants become links, ids not in the knowledge are flagged and not linked (parser fixture)', tmp.querySelectorAll('a.cite[data-rec]').length === 2 && tmp.querySelector('a.eref[data-ent="arctostaphylos-uva-ursi"]') && tmp.querySelectorAll('.cite.bad').length === 1 && ra.cites.join() === `arctostaphylos-uva-ursi:water_drainage:mobot01,${ev.record.id},not-a-record` && tmp.querySelector('b'), ra.cites.join());
+  // B11 following a citation locates canvas + inspector, and the answer is still there on "Back"
+  A.add.asker.res = { status: 'answered', model: FIX, stop_reason: 'end_turn', answer: fxText, refs: [], retrieved_record_ids: ['arctostaphylos-uva-ursi:water_drainage:mobot01'], tool_calls: [{ name: 'search_knowledge', input: { query: 'fixture' } }], usage: { input_tokens: 0, output_tokens: 0 }, seconds: 0, layer: 'combined', activeRevision: A.kb.activeRevision };
+  A.add.update(); await sleep(150);
+  const blocks = $$('#askOut .askblk').map(b => b.querySelector('h4, summary')?.textContent.split('·')[0].trim());
+  check('B11 retrieved, cited and the answer are kept apart: Answer · Cited (with "not retrieved by a tool" marked) · Retrieved by Claude\'s tools · Retrieved here', blocks.join('|').startsWith('Answer|Cited|Retrieved by Claude') && /1 not retrieved by a tool/.test($$('#askOut .askblk')[1].textContent) && /1 not in this knowledge/.test($$('#askOut .askblk')[1].textContent) && $('#askOut .answer h4').textContent.includes(FIX), blocks.join('|'));
+  click($('#askOut .answer a.cite[data-rec]')); await sleep(300);
+  const recSel = A.sel?.kind === 'record' && A.sel.id === 'arctostaphylos-uva-ursi:water_drainage:mobot01';
+  check('B12 clicking a citation opens that record in the inspector, marks its plant on the canvas, and offers "Back to your question"', recSel && !$('#insp').hidden && $('#addp').hidden && !!$('#insp .backask') && $$('#cbody .hl').length >= 1, `${A.sel?.id}`);
+  click($('#insp .backask')); await sleep(200);
+  check('B13 "Back to your question" restores the composer with the question and the answer intact', A.add.isOpen && A.add.tab === 'ask' && $('#adText').value === kept && !!$('#askOut .answer'));
+  click($('#askOut .answer a.eref')); await sleep(300);
+  check('B14 clicking a plant in the answer locates it (Plant Library selection + inspector)', A.sel?.kind === 'entity' && A.sel.id === 'arctostaphylos-uva-ursi' && A.col === 'library' && /uva-ursi|Kinnikinnick/i.test($('#insp h3').textContent));
+  // B15 keyboard: Ctrl/⌘+Enter retrieves
+  A.openAsk({ sel: null }); await sleep(150); type($('#adText'), 'Yarrow irrigation'); $('#adText').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })); await sleep(600);
+  check('B15 keyboard: Ctrl/⌘+Enter in Ask runs retrieval', A.add.asker.retr?.q === 'Yarrow irrigation' && $$('#askOut .ri').length > 0);
+  // B16 Add: "Understand with Claude" is off without a connection; the plain Save still works
+  click($('[data-tab="add"]')); type($('#adText'), 'In my practice Yarrow needs no summer water once established in Vancouver.'); await sleep(500);
+  const ub = $('[data-understand]');
+  check('B16 "Understand with Claude" is enabled only when connected; without it, the panel says Save keeps the words as written', !!ub && ub.disabled === !status.connected && (status.connected || /not connected/.test($('#adX').textContent)));
+  // B17–B20 extraction preview (labelled fixture): editable, nothing saved before confirmation, one undoable event
+  const nEv0 = A.kb.events.length;
+  const raw = 'Yarrow and Achillea filipendulina self-seed on dry gravel at our Vancouver office since 2021; prefer them over lawn.';
+  type($('#adText'), raw); await sleep(100);
+  A.add.showPreview({ status: 'preview', model: FIX, input: raw, preview: { statements: [
+    { text: 'Yarrow and Achillea filipendulina self-seed on dry gravel at our Vancouver office since 2021', subjects: [{ name_as_written: 'Yarrow', entity_id: 'achillea-millefolium' }, { name_as_written: 'Achillea filipendulina', entity_id: '' }], kind: 'observation', place_id: 'place:vancouver', place_as_written: 'Vancouver', time: 'since 2021', conditions: ['dry gravel'], topic: 'behaviour', value: 'self-seeds on dry gravel', uncertain: ['which Yarrow cultivar'] },
+    { text: 'prefer them over lawn', subjects: [{ name_as_written: 'Yarrow', entity_id: 'achillea-millefolium' }, { name_as_written: 'lawn', entity_id: 'made-up-id' }], kind: 'preference', place_id: 'place:nowhere', place_as_written: '', time: '', conditions: [], topic: 'use', value: '', uncertain: [] }] } });
+  await sleep(150);
+  check('B17 preview: statements, plants, kind, place, time and conditions are editable fields; unknown ids are not linked; nothing saved yet', $$('.xprev .xst').length === 2 && $$('.xprev textarea[data-f="text"]').length === 2 && !!$('.xprev [data-newp]') && A.kb.events.length === nEv0
+    && A.add.preview.sts[1].subjects[1].id === '' && A.add.preview.sts[1].place === '' && $('.xprev .note').textContent.includes(FIX));
+  const t0 = $$('.xprev textarea[data-f="text"]')[0]; type(t0, t0.value + ' (south bank)');
+  click($('.xprev [data-newp]')); await sleep(100);
+  click($$('.xprev .xst')[1].querySelector('[data-kind="practice"]')); await sleep(100);
+  const cb = $$('.xprev [data-f="on"]')[1]; check('B18 edits stick: text, a new provisional plant to add, the kind of statement', /south bank/.test(A.add.preview.sts[0].text) && A.add.preview.sts[0].subjects[1].addNew === true && A.add.preview.sts[1].kind === 'practice' && !!cb);
+  click($('.xprev [data-confirm]')); await sleep(300);
+  const last = A.kb.events[A.kb.events.length - 1]; const recs = last.type === 'batch' ? last.events.filter(e => e.type === 'add_record').map(e => e.record) : [];
+  const g = W.GPK.getRecords({ subjectIds: ['achillea-millefolium'] }).records.find(r => r.recordId === recs[0]?.id);
+  check('B19 Confirm saves one event: a new provisional plant and two personal records, each keeping the raw input, the proposal, the model and that the designer confirmed', A.kb.events.length === nEv0 + 1 && last.type === 'batch' && last.events[0].type === 'add_entity' && recs.length === 2
+    && recs.every(r => r.extraction.method === 'claude' && r.extraction.input === raw && r.extraction.confirmedBy === 'designer' && r.extraction.proposed && r.sourceRefs[0].sourceId === 'me')
+    && recs[0].extraction.edited === true && recs[0].context.time[0] === 'since 2021' && recs[0].context.conditions[0] === 'dry gravel' && recs[0].subjects.length === 2
+    && g && g.flags.some(f => /structured by a language model .* confirmed by the designer/.test(f)), JSON.stringify(recs.map(r => r.subjects)));
+  A.commit({ type: 'undo', target: last.id }, 'Undone'); await sleep(200);
+  check('B20 Undo removes the whole confirmed extraction (plant and both records)', !A.kb.state.records.has(recs[0].id) && !A.kb.state.records.has(recs[1].id) && !A.kb.state.entities.has(last.events[0].entity.id));
+  A.openAdd(); type($('#adText'), raw); A.add.showPreview({ status: 'preview', model: FIX, input: raw, preview: { statements: [{ text: raw, subjects: [], kind: 'note', place_id: '', place_as_written: '', time: '', conditions: [], topic: 'other', value: '', uncertain: [] }] } }); await sleep(100);
+  const n1 = A.kb.events.length; click($('.xprev [data-discard]')); await sleep(100);
+  check('B21 Discard drops the proposal without saving anything; the plain Add form returns', A.kb.events.length === n1 && !A.add.preview && !!$('[data-save]'));
+  A.add.close(); A.select(null); await sleep(100);
 }
 
 main().catch(e => { check('test harness', false, e.stack || e); document.getElementById('summary').dataset.json = JSON.stringify({ total: results.length, ok: results.filter(r => r.ok).length, results }); });

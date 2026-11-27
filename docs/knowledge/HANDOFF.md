@@ -8,7 +8,7 @@
 - 渐进式的 Add / Edit；
 - 建立 Botanical Modernism 设计系统。
 
-**没有接入任何 LLM，没有购买或调用付费服务，没有改动空间模型。**
+**没有调用任何 LLM，没有购买或调用付费服务，没有改动空间模型。** Part B 的 Claude 接入层已经建好；但本机没有 SDK、凭证和付费授权，所以状态是 not connected，界面和接口都如实显示。
 
 ## 位置与回退
 
@@ -17,7 +17,8 @@
 | 工作目录 | `ARCH540/Generative-Planting-knowledge`（git worktree，与另一 Agent 的 `ARCH540/Generative-Planting` 分开） |
 | 分支 | `feature/dynamic-knowledge-canvas`。**只有本地提交，未 push、未合并、未发布** |
 | 回退 | tag `knowledge-phase-02a`（b844e8f）= 02A 版本。02A.1 的方案图在 `docs/knowledge/redesign-02a1/` |
-| 改动范围 | `knowledge/`、`tools/knowledge/`、`docs/knowledge/`、`docs/qa/knowledge_*`、`docs/screenshots/knowledge-02a1/`。空间模型文件与基线 5a7062d 完全相同 |
+| 改动范围 | `knowledge/`、`tools/knowledge/`、`docs/knowledge/`、`docs/qa/knowledge_*`、`docs/screenshots/knowledge-02a1/`、`docs/screenshots/knowledge-02b/`。空间模型文件与基线 5a7062d 完全相同 |
+| 提交 | 1806595（精简，回退基础）→ 73c4095（Part A）→ Part B 单独提交 |
 | Preset | 由 planting-db **d577104** 重建，版本 `base-ebbbf3db18e5` |
 
 ## 运行
@@ -29,7 +30,15 @@ cd /Users/kay/Desktop/ARCH540/Generative-Planting-knowledge
 python3 -m http.server 8781 --bind 127.0.0.1
 ```
 
-打开 http://127.0.0.1:8781/knowledge/ 。Claude 桌面端的 launch 配置名是 `gp-knowledge`。
+打开 http://127.0.0.1:8781/knowledge/ 。Claude 桌面端的 launch 配置名是 `gp-knowledge`。这是纯静态服务：Ask 显示「没有知识服务器」，检索照常可用。
+
+要使用 Ask 和 Claude 接入层，改用知识服务器（同时提供页面和 `/api`）：
+
+```bash
+python3 -I tools/knowledge/server.py
+```
+
+打开 http://127.0.0.1:8782/knowledge/ ，launch 配置名是 `gp-knowledge-api`。真实调用需要三个条件同时满足：安装 `anthropic`、有凭证、启动时设置 `GP_CLAUDE_ALLOW_CALLS=1`。见 `docs/knowledge/02b/CLAUDE_INTEGRATION.md`。
 
 - 个人层保存在本浏览器的 IndexedDB 中。
 - 导出、导入、清空在 Personal knowledge 页面底部。
@@ -55,8 +64,65 @@ python3 -I tools/knowledge/before_after.py
 ```bash
 python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 ```
+```bash
+python3 -I tools/knowledge/llm/test_llm.py
+```
+```bash
+python3 -I tools/knowledge/llm/validate.py
+```
+```bash
+python3 -I tools/knowledge/record_ask.py
+```
 
-## Part A — 最终调整（2026-11-27，Kay 审查后）
+## Part B — Claude 接入（2026-11-26）
+
+**现状：架构、工具接口、数据传递和界面都已完成，并通过不调用模型的测试。真实 Claude 没有接入**：本机没有 `anthropic` 包、没有凭证，也没有付费授权。没有发出任何请求，没有产生费用。界面里没有任何内容冒充 Claude 的回答。
+
+**Ask Knowledge（右栏，按需打开）**
+- 入口有三个：顶栏「Ask」；Inspector 标题旁的「Ask about this」，会带上当前选中对象；在 Add 面板里切换到 Ask。
+- Ask 与 Add knowledge 是同一个面板、同一个输入框，切换时文字保留。没有第四个常驻面板，也没有单独的聊天页。
+- 上下文以小标签显示：当前图层、知识版本，以及选中对象（可移除）。项目地点可选。
+- **Retrieve**：在当前生效的知识上做真实检索，不用模型，结果与 window.GPK 和 kq.py 相同。知识服务器会用浏览器的 events 重建同一版本，并核对返回相同的记录；界面会写明「Server read the same version…」。
+- **Ask Claude**：只有服务器报告 connected 时才可点击。现在显示「Claude Sonnet 5.5 · not connected」，并逐条列出缺少的条件。展开「What is sent to Anthropic」可看到会发送什么：包括我自己的笔记；许可未明确的原文引语和 Robertson 数据行留在本地；密钥只在本地服务器。
+- 接入后，回答分三块显示，互不混合：Answer（带编号引用）、Cited（标出「没有经工具检索」或「不在知识中」的引用）、Retrieved by Claude's tools（工具调用与返回的记录）。下面仍是本地的 Retrieved here。
+- 回答里的植物和记录都可以点击：画布定位并高亮，Inspector 打开该对象，顶部有「Back to your question」，返回时问题和回答都还在。
+
+**Knowledge Ingestion（Add）**
+- 原有的确定性识别不变：名称、句子、清单、表格、文件。
+- 句子模式新增「Understand with Claude」。没有接入时不可点击，并说明 Save 会按原文保存。
+- 接入后，Claude 只返回**可编辑的结构化预览**：分句（原文）、植物（只采用精确匹配的 id；未知名称可选作新的 provisional 植物）、类型、地点、时间、条件、「In short」、未能确定的内容。服务器会清除知识中不存在的 id。
+- **未经确认，不保存任何内容。**「Confirm and save」写成一个事件（多句时是一个 batch），Undo 一次撤销全部。每条记录保留：
+  - 原始输入；
+  - 模型的原始提议；
+  - 模型名；
+  - 是否被编辑过；
+  - `confirmedBy: designer`；
+  - 来源 `me`。
+
+  检索结果会标注「structured by a language model from the designer's words; every field confirmed by the designer」。
+- Discard 不保存任何内容。
+
+**技术接入**
+- `tools/knowledge/llm/provider.py`：使用官方 `anthropic` SDK（延迟导入）。
+  - 模型 `claude-sonnet-5-5`，effort medium，adaptive thinking（默认），`max_tokens` 16000。
+  - **已开启服务端拒答回退**：`fallbacks: "default"`，beta `server-side-fallback-2026-07-01`。
+  - 手写工具循环，处理 end_turn / tool_use / pause_turn / refusal / max_tokens。
+  - 五个 strict 只读工具。
+- `tools/knowledge/server.py`：只监听 127.0.0.1，页面与 `/api` 同源。
+  - 每个请求都带浏览器的 events 和 activeRevision，服务器用 kq.py 重建；版本不同时返回 409。所以后端读到的就是画布当前的生效知识，而不只是 Preset。
+  - 拒绝跨源请求（403）和非 JSON 请求（415）。
+  - 不提供 private-inputs、.git、.claude。
+- window.GPK、kq.py、IndexedDB、事件日志、工作区文件都保持原有作用。
+
+**研究验证（`validate.py`）**
+- 同一组问题分别在 Preset 和 Combined 上运行。
+- 第 1 部分（检索差异）已真实运行，见 `docs/knowledge/02b/VALIDATION.md`。
+- 第 2 部分需要同一模型、同一设置，分别记录检索、引用和回答。**Not run**：需要接入并加 `--run-model`。不预设结果。
+- 没有导出的 Kay 工作区时，个人层用的是测试事件脚本，并已标明。
+
+**录屏**：`docs/screenshots/knowledge-02b/ask-session.gif`，共 13 帧，来自一次真实的 headless Chrome 会话：选中 → Ask about this → 检索 → 查看未接入状态 → 定位记录 → 返回 → 同一输入框写笔记并保存 → 在 Combined 和 Preset 上再检索。帧下方的说明条是录制脚本加的。
+
+## Part A — 最终调整（2026-11-26，Kay 审查后）
 
 保留视觉方向、三栏布局、插画、字体，以及 Preset / My knowledge / Combined。不做全局重构，也没有增加新的工具或页面。
 
@@ -227,7 +293,8 @@ python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 | 套件 | 结果 |
 |---|---|
 | `test_seed.py`：迁移、隐私、映射，加上 02A.1 的种子回归 | 31/31 |
-| `run_knowledge_tests.py`：核心 T01–T12、数据回归 D01–D23、真实界面 U01–U20（精简后重新运行） | 92/92（本机运行 P57 私有用例） |
+| `run_knowledge_tests.py`：核心 T01–T12、数据回归 D01–D23、界面 U01–U20、Part A 的 A01–A20、Part B 的 B01–B21（在知识服务器上运行，`/api` 是真实的） | **133/133**（本机运行 P57 私有用例） |
+| `llm/test_llm.py`：网关、工具、strict schema、工具循环（脚本替身，不是模型）、服务器的版本核对、安全 | **18/18**；真实模型测试 R01–R05 **Not run** |
 | `kq.py` 与浏览器的一致性 | 一致：同一 revision，1,062 条有效记录，18 个查询的 id 和分数完全相同 |
 | 空间模型 `tools/test_model.py` | 23/23 |
 | 空间 viewer 的 `tests.html` | 42/42。用 CDP 客户端运行；仓库自带的 `run_browser_tests.py` 用 `--dump-dom`，在本机超时 |
@@ -253,12 +320,14 @@ python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 
 ## 局限（如实）
 
-- **没有 LLM / API。** Add knowledge 只按输入的形式识别：名称、句子、清单、表格、文件。
+- **Claude 未接入，没有真实模型结果。** 接入层已建好，测试都不调用模型。真实回答的质量、引用是否准确、抽取是否可靠、Preset 与 Combined 的回答差异，都还**没有验证**（R01–R05、validate 第 2 部分：Not run）。
+- 未接入时，Add knowledge 只按输入的形式识别：名称、句子、清单、表格、文件。
   - 名称做精确的别名匹配；
   - 类型和地点的预选只来自原文中的关键词，并明确说明依据；
-  - 不做抽取，文件不解析。
+  - 文件不解析。
 
-  将来接入 LLM 时应替换这一层，但保留同一个预览和确认步骤。
+  接入后，「Understand with Claude」作为可选步骤叠加在上面，预览和确认步骤不变。
+- 发给 Claude 的内容里会包括你自己的笔记，前提是它们被检索到。
 - 检索是关键词加别名，不是语义检索。
 - Robertson 的 38 个物种都只是拼写匹配，尚未做分类学核对，只作为研究线索显示。
 - 花期只有 9 个物种、29 条记录；Detroit 的品种没有自己的花期数据，只能通过物种显示。
@@ -282,6 +351,14 @@ python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 5. **Detroit 植物类型**：植物符号依赖空间模型物种表中的 `plantType`（该字段未标为 inferred）。是否接受？
 6. planting-db `synonyms.json` 中的来源键（`rhs` 等）是否要在原库修正。
 7. 合并时，是否在空间页 `index.html` 加一个 Knowledge 链接。为避免和 Phase 01.1 冲突，我没有改动。
+8. **Claude 接入（Part B）**：
+   - 是否提供 API 凭证，并授权产生费用（`GP_CLAUDE_ALLOW_CALLS=1`）。
+   - 模型是否用 `claude-sonnet-5-5`。
+   - 预算上限：每个问题最多 8 轮工具调用，`max_tokens` 16000。
+   - 接入后，先跑 `test_llm.py`（`GP_CLAUDE_LIVE_TEST=1`）和 `validate.py --run-model`，再判断效果。
+9. **发送范围**：个人笔记被检索到时会发给 Anthropic。是否接受？还是需要「不发送个人层」的开关？
+10. **本地保留的来源**：目前是 Metro Vancouver 两个页面和 Robertson 1929，见 `provider.LOCAL_ONLY_SOURCES`。其他数据库来源（MOBOT、RHS 等）的改写陈述会发送给模型。是否需要扩大这个范围？
+11. **验证问题**：`validate.py` 里的 8 个问题是否合适？是否用你导出的个人工作区代替测试事件脚本？
 
 ## 文件索引
 
@@ -298,6 +375,14 @@ python3 -I tools/knowledge/kq.py search "Yarrow water" --place place:vancouver
 - `docs/knowledge/02a1/DATA_INTEGRITY.md`：数据修正报告。
 - `docs/knowledge/QA_REPORT.md`：测试报告。
 - `docs/knowledge/DATA_CONTRACT.md`、`RETRIEVAL_API.md`：已补充 02A.1 新字段和地点匹配。
+- Part B：
+  - `knowledge/src/ask.js`：Ask 与连接状态；
+  - `tools/knowledge/server.py`：知识服务器；
+  - `tools/knowledge/llm/provider.py`：Claude 适配器；
+  - `tools/knowledge/llm/test_llm.py`：测试；
+  - `tools/knowledge/llm/validate.py`：研究验证；
+  - `tools/knowledge/record_ask.py`：录屏；
+  - `docs/knowledge/02b/`：CLAUDE_INTEGRATION.md、VALIDATION.md。
 - `docs/screenshots/knowledge-02a1/`：截图和改版前后对比。02A 的截图仍在 `docs/screenshots/knowledge/`。
 - `tools/knowledge/`：
   - `build_seed.py`、`test_seed.py`、`kq.py`；

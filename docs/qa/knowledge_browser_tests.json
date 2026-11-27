@@ -1,7 +1,7 @@
 {
- "total": 112,
- "ok": 112,
- "skipped": 1,
+ "total": 133,
+ "ok": 133,
+ "skipped": 0,
  "results": [
   {
    "name": "T01.1 ten planting-db plants load with original ids",
@@ -149,10 +149,9 @@
    "detail": "4"
   },
   {
-   "name": "T05.6 private P57 lists",
+   "name": "T05.6 (private P57, local only) Yarrow is in both lists → two listed_in links to the existing achillea-millefolium, no new Yarrow entity",
    "ok": true,
-   "skipped": true,
-   "detail": "private-inputs not served (expected outside this machine)"
+   "detail": "my-list:p57a,my-list:p57b"
   },
   {
    "name": "T06.1 Robertson 1929 rows kept as in the source (1998 of 15261), columns intact",
@@ -563,11 +562,116 @@
    "name": "A20 phone-sized window (720 px): the inspector takes the screen instead of squeezing the canvas",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "B01 \"Ask about this\" opens Ask in the inspector column (no extra panel), with the selected plant as removable context",
+   "ok": true,
+   "detail": "3 columns"
+  },
+  {
+   "name": "B02 Add and Ask share one text box: what was typed stays when switching",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B03 Retrieve lists exactly what window.GPK retrieval returns for the question (same ids, same order)",
+   "ok": true,
+   "detail": "12 vs 12"
+  },
+  {
+   "name": "B04 the knowledge server rebuilt the same version from the browser's events and returned the same records",
+   "ok": true,
+   "detail": "Server read the same version and returned the same 12 records."
+  },
+  {
+   "name": "B05 with my note added, server retrieval = browser retrieval for Combined (includes the note) and for Preset (excludes it)",
+   "ok": true,
+   "detail": "200/200"
+  },
+  {
+   "name": "B06 a request whose revision differs from what the server rebuilds is refused (409), so Claude never reads another version",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B07 connection state matches the server (SDK, credentials, authorisation); \"Ask Claude\" is enabled only when connected",
+   "ok": true,
+   "detail": "Claude Sonnet 5.5 · not connected✕ Python package \"anthropic\" is not installed — pip install anthropic✕ no ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / `ant auth "
+  },
+  {
+   "name": "B08 the panel says what would be sent to Anthropic (own notes included; licence-restricted text stays local; key stays in the server)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B09 not connected: /api/ask answers \"not_connected\" with the reasons and no answer text (nothing imitates a reply)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B10 answer references: records become numbered citations, plants become links, ids not in the knowledge are flagged and not linked (parser fixture)",
+   "ok": true,
+   "detail": "arctostaphylos-uva-ursi:water_drainage:mobot01,my-rec-mwyeqnrf-c09e1046,not-a-record"
+  },
+  {
+   "name": "B11 retrieved, cited and the answer are kept apart: Answer · Cited (with \"not retrieved by a tool\" marked) · Retrieved by Claude's tools · Retrieved here",
+   "ok": true,
+   "detail": "Answer|Cited|Retrieved by Claude's tools"
+  },
+  {
+   "name": "B12 clicking a citation opens that record in the inspector, marks its plant on the canvas, and offers \"Back to your question\"",
+   "ok": true,
+   "detail": "arctostaphylos-uva-ursi:water_drainage:mobot01"
+  },
+  {
+   "name": "B13 \"Back to your question\" restores the composer with the question and the answer intact",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B14 clicking a plant in the answer locates it (Plant Library selection + inspector)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B15 keyboard: Ctrl/⌘+Enter in Ask runs retrieval",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B16 \"Understand with Claude\" is enabled only when connected; without it, the panel says Save keeps the words as written",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B17 preview: statements, plants, kind, place, time and conditions are editable fields; unknown ids are not linked; nothing saved yet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B18 edits stick: text, a new provisional plant to add, the kind of statement",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B19 Confirm saves one event: a new provisional plant and two personal records, each keeping the raw input, the proposal, the model and that the designer confirmed",
+   "ok": true,
+   "detail": "[[\"achillea-millefolium\",\"my:achillea-filipendulina\"],[\"achillea-millefolium\"]]"
+  },
+  {
+   "name": "B20 Undo removes the whole confirmed extraction (plant and both records)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B21 Discard drops the proposal without saving anything; the plain Add form returns",
+   "ok": true,
+   "detail": ""
   }
  ],
- "url": "http://127.0.0.1:56670/Generative-Planting/knowledge/tests.html",
+ "url": "http://127.0.0.1:53555/Generative-Planting/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 20.5,
+ "wallSeconds": 29.1,
  "pythonParity": {
   "ok": true,
   "checked": {

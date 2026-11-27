@@ -1,6 +1,44 @@
 # QA report — Phase 02A.1 Knowledge Workspace (and Phase 02A)
 
-## Part A — final refinement (2026-11-27)
+## Part B — Claude integration (2026-11-26)
+
+| Suite | Result |
+|---|---|
+| `tools/knowledge/run_knowledge_tests.py` — everything above plus **B01–B21**, served by the knowledge server's own handler so `/api` is real | **133/133** + `kq.py` parity identical |
+| `tools/knowledge/llm/test_llm.py` — L01–L11 (adapter) + S01–S07 (server) | **18/18** |
+| Real-model tests R01–R05 | **NOT RUN.** Claude is not connected on this machine: no `anthropic` package, no credentials, no `GP_CLAUDE_ALLOW_CALLS=1`. |
+| `tools/knowledge/llm/validate.py` | Part 1 (retrieval, Preset vs Combined): run. Part 2 (Claude's answers): **NOT RUN.** |
+| Impeccable detector on the changed UI files | 0 findings |
+
+What B01–B21 cover:
+
+- Ask opens on demand in the inspector column, with the selection as context.
+- Ask and Add share one text box.
+- Retrieve shows exactly what `window.GPK` returns.
+- The server rebuilds the browser's version from its events and returns the same records for Combined (with a new note) and for Preset (without it). A different revision gets 409.
+- The connection state matches `/api/llm/status`. "Ask Claude" is enabled only when connected, and `/api/ask` returns `not_connected` with no answer text.
+- What is sent is disclosed.
+- Answer rendering, with citation numbers, entity links and unknown ids flagged.
+- The three blocks are kept apart: answer, cited, retrieved.
+- Following a citation updates the inspector and canvas, and Back keeps the answer.
+- Ctrl/⌘+Enter runs retrieval.
+- "Understand with Claude" is off when not connected.
+- The editable preview: nothing is saved before Confirm. Confirm writes one batch with the raw input, the proposal, the model and the designer's confirmation, and adds the retrieval flag. Undo removes all of it. Discard saves nothing.
+
+**Fixtures.** B10–B21 and L08–L11 test our code with fixtures, never presented as Claude. In the browser, the fixture's model name is `TEST FIXTURE — not model output`. In Python, a scripted stand-in replays fixed response blocks.
+
+What S01–S07 cover:
+
+- the three gates;
+- 9 Combined and 9 Preset queries over HTTP, with the browser's ids and scores;
+- 409 on a version mismatch;
+- 403 cross-origin and 415 non-JSON;
+- `private-inputs`, `.git` and `.claude` not served, including through `../` and encoded paths;
+- `/api/ask` not connected.
+
+Recording: `docs/screenshots/knowledge-02b/ask-session.gif`, 13 frames from one headless Chrome session against `server.py`.
+
+## Part A — final refinement (2026-11-26)
 
 | Suite | Result |
 |---|---|
