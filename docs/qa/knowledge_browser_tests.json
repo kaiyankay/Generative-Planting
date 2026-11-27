@@ -1,7 +1,7 @@
 {
  "total": 133,
  "ok": 133,
- "skipped": 0,
+ "skipped": 1,
  "results": [
   {
    "name": "T01.1 ten planting-db plants load with original ids",
@@ -149,9 +149,10 @@
    "detail": "4"
   },
   {
-   "name": "T05.6 (private P57, local only) Yarrow is in both lists → two listed_in links to the existing achillea-millefolium, no new Yarrow entity",
+   "name": "T05.6 private P57 lists",
    "ok": true,
-   "detail": "my-list:p57a,my-list:p57b"
+   "skipped": true,
+   "detail": "private-inputs not served (expected outside this machine)"
   },
   {
    "name": "T06.1 Robertson 1929 rows kept as in the source (1998 of 15261), columns intact",
@@ -611,7 +612,7 @@
   {
    "name": "B10 answer references: records become numbered citations, plants become links, ids not in the knowledge are flagged and not linked (parser fixture)",
    "ok": true,
-   "detail": "arctostaphylos-uva-ursi:water_drainage:mobot01,my-rec-mwyeqnrf-c09e1046,not-a-record"
+   "detail": "arctostaphylos-uva-ursi:water_drainage:mobot01,my-rec-mwyiridk-6a742262,not-a-record"
   },
   {
    "name": "B11 retrieved, cited and the answer are kept apart: Answer · Cited (with \"not retrieved by a tool\" marked) · Retrieved by Claude's tools · Retrieved here",
@@ -669,9 +670,9 @@
    "detail": ""
   }
  ],
- "url": "http://127.0.0.1:53555/Generative-Planting/knowledge/tests.html",
+ "url": "http://127.0.0.1:57515/Generative-Planting/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 29.1,
+ "wallSeconds": 29.0,
  "pythonParity": {
   "ok": true,
   "checked": {

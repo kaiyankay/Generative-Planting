@@ -1,8 +1,8 @@
 {
  "runner": "headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels",
  "url": "http://127.0.0.1:8794/Generative-Planting/",
- "knowledgeDb": "gp-knowledge-e2e-1795754744",
- "started": "2026-11-26 21:45:44",
+ "knowledgeDb": "gp-knowledge-e2e-1795755977",
+ "started": "2026-11-26 22:06:17",
  "experiments": {
   "A": {
    "assignments": [
@@ -33,7 +33,7 @@
       },
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 616.4
+     "ms": 509.9
     },
     {
      "id": "as.2",
@@ -63,7 +63,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 746.9
+     "ms": 882.2
     }
    ],
    "totals": {
@@ -186,7 +186,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 160.2
+     "ms": 130.4
     }
    ],
    "check": {
@@ -217,7 +217,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 41.1
+     "ms": 53.4
     }
    ]
   },
@@ -454,9 +454,9 @@
     "plants": 5826
    },
    "hashesBefore": {
+    "mix.dropseed-matrix": 3260767223,
     "mix.block-colour": 3426639566,
     "mix.organic-groups": 83350861,
-    "mix.dropseed-matrix": 3260767223,
     "mix.under-trees": 3066024866,
     "kept": 1749648819
    },
@@ -511,9 +511,9 @@
     "results": [
      {
       "ok": true,
-      "recordId": "my-rec-mwyiiy7d-cc23e448",
-      "eventId": "ev-mwyiiy7d-df759f0c",
-      "revision": "base-ebbbf3db18e5+1e:6aa1c98d"
+      "recordId": "my-rec-mwyjbfnc-2f647eb7",
+      "eventId": "ev-mwyjbfnc-a82ab19c",
+      "revision": "base-ebbbf3db18e5+1e:51a5b42d"
      }
     ],
     "errors": [],
@@ -621,7 +621,7 @@
    "experiment": "B",
    "name": "a curve drawn with the mouse becomes ONE assignment across ≥ 3 beds",
    "ok": true,
-   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 160.2}]"
+   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 130.4}]"
   },
   {
    "experiment": "B",
@@ -633,7 +633,7 @@
    "experiment": "B",
    "name": "an area drawn across beds is clipped to the beds (one assignment, several beds, path area unplanted)",
    "ok": true,
-   "detail": "[{'id': 'as.4', 'type': 'area', 'label': 'Native meadow · painted area', 'mixId': 'mix.native-meadow', 'frozen': False, 'areaM2': 163.6, 'perennials': 874, 'bulbs': 0, 'density': 5.341, 'beds': ['bed.C1', 'bed.B1', 'bed.B2', 'bed.RG'], 'outsideBedsM2': 133.903, 'validation': {'checked': 874, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 41.1}]"
+   "detail": "[{'id': 'as.4', 'type': 'area', 'label': 'Native meadow · painted area', 'mixId': 'mix.native-meadow', 'frozen': False, 'areaM2': 163.6, 'perennials': 874, 'bulbs': 0, 'density': 5.341, 'beds': ['bed.C1', 'bed.B1', 'bed.B2', 'bed.RG'], 'outsideBedsM2': 133.903, 'validation': {'checked': 874, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 53.4}]"
   },
   {
    "experiment": "C",
@@ -693,7 +693,7 @@
    "experiment": "D",
    "name": "Keep brush: B5 kept as a frozen snapshot",
    "ok": true,
-   "detail": "[{'id': 'as.7', 'order': 5, 'frozen': True, 'created': '2026-11-27T04:59:04.958Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
+   "detail": "[{'id': 'as.7', 'order': 5, 'frozen': True, 'created': '2026-11-27T05:20:41.168Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
   },
   {
    "experiment": "D",
@@ -872,6 +872,6 @@
    "caption": "The iterated design in plan"
   }
  ],
- "finished": "2026-11-26 22:04:48",
+ "finished": "2026-11-26 22:28:18",
  "summary": "39/39 checks passed"
 }

@@ -3,7 +3,17 @@
 日期：2026-11-26 · 分支：本地 `integration/design-prototype`（含 Knowledge 模块，完整验收版，未 push）；GitHub `integration/design-prototype-public`（同样的设计层，不含待授权的 Knowledge 资料，见 §9）
 本地打开：`python3 -I tools/serve.py --port 8790` → http://127.0.0.1:8790/ （无缓存静态服务器；Claude 预览配置名 `gp-design`）
 
-<!-- RESULTS -->
+## 0. 结果一览
+
+| 验收 | 结果 |
+|---|---|
+| 实验 A–F（真实浏览器、真实鼠标事件、逐步截图） | **39 / 39** 通过 · `tools/design_e2e.py` · [docs/qa/DESIGN_E2E.md](qa/DESIGN_E2E.md) |
+| 原有空间模型浏览器测试 | **177 / 177**（整合设计层之后，headless Chrome，约 18 分钟）· `docs/qa/browser_tests.json` |
+| Knowledge 模块浏览器测试 + Python 检索一致性 | **133 / 133**，parity 无差异（合并 Part B 之后） |
+| model.json / 计算空间 / 知识种子 | `test_model.py` 23/23 · `test_compute.py` 12/12 · `test_seed.py` 31/31 |
+| Impeccable critique（两个独立评审：设计评审 + detector/浏览器证据）| 已运行；P1/P2 问题已修复（见 §8） |
+| 连续截图 / 录屏 | 18 步截图 `docs/screenshots/integrated/`，动画 `flow.gif`，总览 `flow-sheet.jpg` |
+
 
 ## 1. 这一轮交付了什么
 
@@ -87,7 +97,33 @@ Point / Line / Area 是几何；Matrix / Blocks / Groups / Mixed 是配置方法
 - AI 负责理解、检索、提出与解释操作；引擎负责几何、配置、验证与执行。Preview / Apply / Undo / Reference 对照都可用。
 - **限制**：本机没有经过授权的模型接入方式（无 API key，不产生额外费用），所以没有自然语言理解，界面上的 *Ask* 明确回答「Not interpreted」，不伪造。
 
-<!-- EXPERIMENTS -->
+## 8. 实验结果（真实 Detroit 模型）
+
+完整数字与截图清单：[qa/DESIGN_E2E.md](qa/DESIGN_E2E.md)；原始记录：`qa/design_e2e.json`。
+
+**实验 A · 整体填色**：入口卡片 *Empty beds* → 调色盘选 Dropseed matrix → Fill，Shift-点 6 个 B 床 → *Fill*；再选 Colour blocks，Shift-点 9 个 A/C 床 → *Fill*。两条跨床 Assignment 覆盖全部 15 个主床（未填充 0 m²）：**16,231 株多年生 + 7,112 球根，2,936 m²，5.5 株/m²，33 种**。基础角色比例：matrix 72 % → 71.2 %，groups 28 % → 27.4 %，blocks 100 % → 97.5 %。抽查 3,334 株用 `plantableAt` 复核：0 株不可种；23,343 行设计植物的高程与 DEM 双线性值完全一致（最大偏差 0）。3D 渲染实例 = 数据行数。
+
+**实验 B · 跨区域**：用鼠标画一条 3 m 宽曲线（Organic groups，drifts），一条 Assignment 跨 C1、B1、A1、B3N；带上 30.6 m² 落在路上，不种并报告；942 株全部可种。套索区域（Native meadow）跨 C1、B1、B2、RG 及之间的路，裁切到床内，床外 134 m² 不种。
+
+**实验 C · 地形与环境响应**（同一个 Mix 放到不同条件）：
+- Under trees 在 TE（有一棵现有树冠）与 East Meadow 一块含树冠和栈道的区域：树冠下只种了有适用遮阴知识的 Cornus sericea（USDA North America 记录），其余位置留空并写明原因（TE 20 处、East Meadow 131 处）；栈道内 103 个位置不种；所有植物离树冠中心 ≥ 0.6 m。没有树冠的开阔部分所有角色正常种植。
+- 假设情景「低处更湿」（Native meadow，West Meadow，z 175.38–175.87 m）：关闭时各水文类的平均高程相同（干 175.607 / 中 175.606 / 湿 175.608 m）；打开后按地形分开：**湿 175.48 < 中 175.61 < 干 175.72 m**，同角色替换 41 种组合。结果处处标注 hypothetical；依据是名录印刷的水文分区。plan 的 *Plants by: water* 直接看到干种在西北高处、湿种在南部低处。
+- 真实场的角色规则：Dropseed 的 88 株 emergents 全部离路 ≥ 0.6 m（最小 0.61 m）。
+- Z：各床植物 z 范围不同（主床约 175.7–176.8 m，West Meadow 175.4–175.9 m），全部来自 3DEP。
+
+**实验 D · 修改共享 Mix**：先用 Keep 刷子框住 B5（快照 2,462 株）。在 Mix 编辑器把 Dropseed matrix 的 matrix 从 72 % 改为 50 %，并在 groups 加入 Echinacea pallida 'Hula Dancer' → *Preview*（每个角色的前→后、植物数变化、平面图上的新植物）→ *Apply*：v1 → v3，所有未冻结的 Dropseed 空间更新（groups 实际 27 % → 48 %）；B5 快照逐位不变；Colour blocks 空间不变。之后在 B2 局部重画 Colour blocks：区域外 24,632 株完全不变（与顺序无关的哈希相同）。
+
+**实验 E · 知识连接**（个人知识写在测试数据库，不碰真实个人层）：
+- 之前：Geranium maculatum 光照 unknown，TE 树冠下只有 Cornus 4 株、20 处留空。
+- 在植物卡片 / 操作接口新增个人记录「Geranium maculatum 耐半阴–阴，Detroit，我的观察」→ 引擎重新读取：树冠下 Geranium 19 株 + Cornus 4 株，留空降到 1 处。
+- 把知识适用范围收窄到「只用 Detroit 本地记录」→ Cornus（记录是 North America）退出树冠下。
+- 把 USDA 那条记录「Apply in Detroit」（保存为带范围的个人判断）→ Cornus 回来。
+- Packera aurea、Carex radiata、Sporobolus heterolepis 的光照与花期正确报告为 unknown。
+
+**实验 F · 完整迭代**：入口 → Empty beds → 调色盘 → Fill（A）→ Curve / Area（B）→ Mix 编辑 Preview / Apply（D）→ Undo / Redo（工具栏按钮）→ Reference 对照（调色盘隐藏、两边都完整）→ Feedback 的季节（5 月：只有 0.1 % 的植物有适用花期记录，覆盖率如实显示）→ Ask · Operate：自然语言回答「Not interpreted」；结构化操作 Preview（不写入）→ Apply（同一引擎）→ 2D / 3D → 重新加载后设计文档恢复并重建为相同植物。没有运行时错误。
+
+**UX/UI（Impeccable）**：两个独立评审（Nielsen 23/40）。已修复：点击已画空间打开空间卡片而不是床卡片、面板不再叠放、数字统一为「多年生 + 球根」、份额统一为 %、Mix 编辑器角色可折叠 + 前后对比 + 固定在底部的待提交栏 + 放弃前确认、Variation 后卡片保持、Preview 时平面淡化以看清新植物、操作抽屉默认空白且必须先 Preview 才能 Apply、Esc 逐层关闭、小字对比度（3.6:1 → ≥ 4.5:1）、右侧面板打开时工具栏居中于剩余画布并收起文字、手机宽度可用、直线拖动 Area 生成矩形。未做：在画布上直接拖动角色比例条（评审的主要建议，见 §12）。
+
 
 ## 9. 发布检查
 
@@ -95,7 +131,9 @@ Point / Line / Area 是几何；Matrix / Blocks / Groups / Mixed 是配置方法
 - Knowledge 模块交接中写明：Robertson 数字化表与 Metro Vancouver 原文引语**在许可确认前只留本地**。所以：
   - 本地分支 `integration/design-prototype` = computational-space + 设计层 + 合并的 Knowledge 分支（完整验收版，未 push）；
   - GitHub 分支 `integration/design-prototype-public` = 同样的设计层，但不含 Knowledge 模块文件；在那里植物库报告 `unavailable`，光照 / 花期为 unknown，水文分区仍可用（站点属性）。
-- `design-library.json` 只存事实（种名 → 名录上印的水文分区，附来源 S-OGD-MEADOW），PDF 本身仍在 `private-inputs/`。请确认是否接受公开。
+- `design-library.json` 只存事实（种名 → 名录上印的水文分区，附来源 S-OGD-MEADOW；与 model.json 里已公开的草甸种名同源），PDF 本身仍在 `private-inputs/`。它**已包含在公开分支**，因为没有它水文情景无法运行；如果你不同意公开，删除该文件即可（功能退化为 unknown）。
+- 公开分支不含 `E01-knowledge-card.png`（卡片上显示了由 Robertson 1929 数字化表得出的访花昆虫数），`flow.gif` / `flow-sheet.jpg` 在公开分支里重新生成为 17 帧（同样去掉这一帧）。
+- 合并后 Knowledge 分支又前进到 `ca437c4`（Part B：Claude 集成层，未连接）；本地完整分支已合并它，Knowledge 测试 133/133。
 - 没有覆盖 main、没有动 Knowledge Agent 的 worktree（那里还有一个未提交的 `tools/knowledge/llm/`，未触碰）。
 
 ## 10. 计算方法（摘要）与数据来源

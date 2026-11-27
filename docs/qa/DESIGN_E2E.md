@@ -1,7 +1,7 @@
 # Design e2e experiments — 39/39 checks passed
 
-Runner: headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels. Started 2026-11-26 21:45:44, finished 2026-11-26 22:04:48.
-Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a test database (`gp-knowledge-e2e-1795754744`).
+Runner: headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels. Started 2026-11-26 22:06:17, finished 2026-11-26 22:28:18.
+Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a test database (`gp-knowledge-e2e-1795755977`).
 
 ## Checks
 

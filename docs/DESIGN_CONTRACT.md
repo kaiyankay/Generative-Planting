@@ -55,7 +55,9 @@ earlier one only inside its own space, and a kept / frozen space wins over every
 
 Painting in a design started from the reference (or wherever the existing planting is still present) records a **clear**:
 the existing placements in that space are really removed (`clearArea` patch op: removed when wholly inside, clipped and
-their proxies removed when crossing). Hiding the planting (view filter) and clearing it (data) remain different things.
+their proxies removed when crossing). The clear belongs to the assignment that made it: remove that paint (or erase)
+and the draft is rebuilt with the planting underneath restored; undo / redo restore it too. Hiding the planting (view
+filter) and clearing it (data) remain different things.
 
 ## Engine (`generate(assignment, env)`)
 
@@ -72,8 +74,10 @@ their proxies removed when crossing). Hiding the planting (view filter) and clea
    - role rules on `field.distance-to-path`: `minPathM` (overlay kept off the path edge), `edge` preference — weights;
    - `mix.rules.crown = 'require-shade-knowledge'`: under a crown only species whose applicable exposure records include
      part shade or shade — hard;
-   - `settings.scenarioWet` (HYPOTHETICAL): `hyp.low-ground-wetter` index → dry / moist / wet class vs the hydrology zone
-     printed on the official meadow lists; adjacent class tolerated (×0.12), two classes apart excluded.
+   - `settings.scenarioWet` (HYPOTHETICAL): "lower ground is wetter" relative to the space itself — wetness =
+     (z_max − z) / (z_max − z_min) over the space (1 m sample of the 3DEP DEM; no gradient below 0.1 m of relief) →
+     dry / moist / wet thirds vs the hydrology zone printed on the official meadow lists; adjacent class tolerated (×0.12),
+     two classes apart excluded.
    An excluded species is replaced by another species of the same role (counted as a substitution); if none fits, the
    position stays unplanted with its reason (`REASONS`).
 6. Validation, independent of the generation: inside its own bed part, not inside a path / structure inside the bed,

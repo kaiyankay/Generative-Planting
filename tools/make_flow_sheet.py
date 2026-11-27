@@ -23,9 +23,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", default=os.path.join(ROOT, "docs", "screenshots", "integrated"))
     ap.add_argument("--log", default=os.path.join(ROOT, "docs", "qa", "design_e2e.json"))
+    ap.add_argument("--skip", default="", help="comma-separated screenshot name prefixes to leave out (e.g. E01 for a public copy)")
     a = ap.parse_args()
     log = json.load(open(a.log))
-    shots = [s for s in log.get("shots", []) if os.path.exists(os.path.join(ROOT, s["file"]))]
+    skip = [k for k in a.skip.split(",") if k]
+    shots = [s for s in log.get("shots", []) if os.path.exists(os.path.join(ROOT, s["file"])) and not any(os.path.basename(s["file"]).startswith(k) for k in skip)]
     frames = []; f = font(22)
     for k, s in enumerate(shots):
         im = Image.open(os.path.join(ROOT, s["file"])).convert("RGB")
