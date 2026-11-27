@@ -52,8 +52,8 @@ export class Plan2D {
       for (const id of ['layers', 'inspector', 'conditions']) { const e = document.getElementById(id); if (e && !e.hidden) p.b = Math.max(p.b, this.h - e.getBoundingClientRect().top + 10); }
       p.t = Math.max(p.t, 56); return p;
     }
-    const lg = document.getElementById('layers'); if (lg && !lg.hidden) p.l = Math.max(p.l, lg.getBoundingClientRect().right + 16);
-    for (const id of ['inspector', 'conditions']) { const e = document.getElementById(id); if (e && !e.hidden) p.r = Math.max(p.r, this.w - e.getBoundingClientRect().left + 16); }
+    for (const id of ['layers', 'palette']) { const lg = document.getElementById(id); if (lg && !lg.hidden) p.l = Math.max(p.l, lg.getBoundingClientRect().right + 16); }
+    for (const id of ['inspector', 'conditions', 'dpanel']) { const e = document.getElementById(id); if (e && !e.hidden) p.r = Math.max(p.r, this.w - e.getBoundingClientRect().left + 16); }
     return p;
   }
   focus(id) {

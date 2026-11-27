@@ -26,8 +26,8 @@ const ICO = (p, s = 16) => `<svg viewBox="0 0 20 20" width="${s}" height="${s}" 
 
 export function createDesignUI(ctx) {
   const { store, plan, scene, doc, dops, library, app, st } = ctx;
-  const ui = { mixId: null, tool: 'fill', beds: [], hoverBed: null, stroke: null, lineW: 2, lineMode: 'drifts', pointCount: 5, pointRole: '', panel: null, month: null, preview: null, fb: null, comp: null, pending: null, editMixId: null, busy: false, msg: '' };
-  ctx.designUI = ui;
+  const ui = { mixId: null, tool: 'select', colorBy: 'mix', beds: [], hoverBed: null, stroke: null, lineW: 2, lineMode: 'drifts', pointCount: 5, pointRole: '', panel: null, month: null, preview: null, fb: null, comp: null, pending: null, editMixId: null, busy: false, msg: '' };
+  ctx.designUI = ui; store.view.colorBy = ui.colorBy;
   // ---------------------------------------------------------------- DOM
   const pal = el('aside', { id: 'palette', className: 'd-palette', hidden: true, 'aria-label': 'Planting mixes' }); app.appendChild(pal);
   const panel = el('aside', { id: 'dpanel', className: 'd-panel', hidden: true, 'aria-label': 'Design properties' }); app.appendChild(panel);
@@ -90,9 +90,11 @@ export function createDesignUI(ctx) {
           <span class="d-bars" aria-hidden="true">${d.roles.filter((r) => r.layer === 'base').map((r) => `<i style="flex:${r.value}"></i>`).join('')}${d.roles.filter((r) => r.layer !== 'base').map(() => '<i class="o"></i>').join('')}</span>
           ${f ? `<span class="d-mu">${n0(f.perennials)} plants · ${n0(f.areaM2)} m²</span>` : ''}</span>
           <button class="d-ed" data-edit="${esc(m.id)}" title="Edit mix" aria-label="Edit ${esc(m.name)}">${ICO('<path d="M4 14.5V16h1.5l8-8-1.5-1.5-8 8zM14.2 5.3l1.5 1.5 1-1-1.5-1.5z" fill="currentColor"/>', 14)}</button></div>`; }).join('')}</div>
-      <p class="d-pf">${ui.mixId ? `Painting with <b>${esc(curMix().name)}</b>. ` : ''}Choose a brush below.</p>`;
+      <div class="d-pf"><p>${ui.tool === 'select' ? 'Pick a mix to start painting.' : `Painting with <b>${esc(curMix().name)}</b>.`}</p>
+        <div class="d-cb" role="radiogroup" aria-label="Colour the plants by"><span>Plants by</span>${['species', 'mix'].map((k) => `<button role="radio" aria-checked="${ui.colorBy === k}" data-cb="${k}">${k}</button>`).join('')}</div></div>`;
     pal.querySelectorAll('[data-mix]').forEach((e) => { const pickIt = () => { ui.mixId = e.dataset.mix; if (ui.tool === 'select') setTool('fill'); renderPalette(); renderHint(); }; e.addEventListener('click', (ev) => { if (ev.target.closest('[data-edit]')) return; pickIt(); }); e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickIt(); } }); e.addEventListener('dblclick', () => openMixEditor(e.dataset.mix)); });
     pal.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openMixEditor(b.dataset.edit)));
+    pal.querySelectorAll('[data-cb]').forEach((b) => b.addEventListener('click', () => { ui.colorBy = b.dataset.cb; store.view.colorBy = ui.colorBy; renderPalette(); plan.request(); }));
     pal.querySelector('[data-a=new]').onclick = () => { const r = run([{ op: 'createMix', name: 'My mix', system: 'custom' }]); if (r && r.ok) { ui.mixId = r.mixes[0]; openMixEditor(r.mixes[0]); } };
   }
 
@@ -172,6 +174,12 @@ export function createDesignUI(ctx) {
     if (ui.fb && ui.fb.open.length) for (const o of ui.fb.open) { g.save(); g.beginPath(); tracePoly(g, o.geometry, T); g.clip('evenodd'); g.strokeStyle = rgba(TOK.ink, 0.18); g.lineWidth = 0.7; g.beginPath(); const bb = bboxOf(o.geometry); const [ax, ay] = T(bb[0], bb[3]), [bx, by] = T(bb[2], bb[1]); for (let k = ax - (by - ay); k < bx; k += 7) { g.moveTo(k, by); g.lineTo(k + (by - ay), ay); } g.stroke(); g.restore(); }
     // unplanted positions (constraint conflicts) as small crosses
     if (ui.comp && sc > 5) { g.strokeStyle = rgba('#A04A2A', 0.75); g.lineWidth = 1; g.beginPath(); const k = Math.min(3, sc * 0.08); for (const c of ui.comp.assignments) { const U = c.unplanted; for (let i = 0; i < U.x.length; i++) { if (U.r[i] === 'blocked') continue; const q = T(U.x[i], U.y[i]); g.moveTo(q[0] - k, q[1] - k); g.lineTo(q[0] + k, q[1] + k); g.moveTo(q[0] + k, q[1] - k); g.lineTo(q[0] - k, q[1] + k); } } g.stroke(); }
+    // every painted space: a clear outline in its mix colour (on top of the plants) and, when there is room, its mix name
+    if (ui.comp) { const placed = [];
+      for (const c of ui.comp.assignments) { if (c.a.type === 'erase') continue; const mm = c.a.mixId ? doc.mix(c.a.mixId) : null; const col = mm ? mixColor(mm.color, TOK.inkDeep, 0.45) : TOK.inkDeep;
+        for (const p of c.parts) { g.beginPath(); tracePoly(g, p.geometry, T); g.strokeStyle = rgba(col, 0.85); g.lineWidth = sc > 8 ? 1.4 : 1; g.setLineDash(c.a.type === 'line' || c.a.type === 'area' || c.a.type === 'point' ? [5, 3] : []); g.stroke(); g.setLineDash([]); }
+        if (sc > 3.5 && mm) { const big = c.parts.slice().sort((a, b) => b.areaM2 - a.areaM2)[0]; const ce = big && centroid(big.geometry); if (ce) { const q = T(ce[0], ce[1] - 2.2); const t = mm.name + (c.a.frozen ? ' · kept' : ''); g.font = `600 10.5px ${SANS}`; const w = g.measureText(t).width + 12; const box = [q[0] - w / 2, q[1] - 9, q[0] + w / 2, q[1] + 9];
+          if (!placed.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) { placed.push(box); g.fillStyle = rgba('#FAF8F2', 0.9); g.beginPath(); g.roundRect ? g.roundRect(box[0], box[1], w, 18, 9) : g.rect(box[0], box[1], w, 18); g.fill(); g.strokeStyle = rgba(col, 0.9); g.lineWidth = 1; g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, q[0], q[1] + 0.5); } } } } }
     // frozen / kept spaces: solid outline with a lock tick
     if (ui.comp) for (const c of ui.comp.assignments) if (c.a.frozen || c.a.type === 'keep') for (const p of c.parts) { g.beginPath(); tracePoly(g, p.geometry, T); g.strokeStyle = rgba(TOK.inkDeep, 0.75); g.lineWidth = 1.6; g.setLineDash([]); g.stroke(); }
     // selected space

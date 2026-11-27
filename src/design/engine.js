@@ -142,7 +142,7 @@ export function generate(asg, env) {
       for (let j = j0; j <= j1; j++) {
         const i0 = Math.floor(part.bb[0] / s0) - 1, i1 = Math.ceil(part.bb[2] / s0) + 1;
         for (let i = i0; i <= i1; i++) {
-          const x = i * s0 + (j & 1) * s0 / 2 + (hash2(i, j, 7) - 0.5) * 0.16 * s0, y = j * dy + (hash2(i, j, 11) - 0.5) * 0.16 * s0;
+          const x = i * s0 + (j & 1) * s0 / 2 + (hash2(i, j, 7) - 0.5) * 0.26 * s0, y = j * dy + (hash2(i, j, 11) - 0.5) * 0.26 * s0;
           if (x < part.bb[0] || x > part.bb[2] || y < part.bb[1] || y > part.bb[3] || !pointInGeom(part.geom, x, y)) continue;
           if (byKey.has(key(i, j))) continue; // a lattice point on the shared edge of two parts belongs to the first
           if (blockedAt(part, x, y)) { unplant(x, y, 'blocked'); continue; }
@@ -270,6 +270,7 @@ export function generate(asg, env) {
     for (let cj = Math.floor(bb[1] / g); cj <= Math.ceil(bb[3] / g); cj++) for (let ci = Math.floor(bb[0] / g); ci <= Math.ceil(bb[2] / g); ci++) {
       const iv = initAt(ci, cj); if (iv.rk < 0) continue; const r = over[iv.rk];
       const x = (ci + 0.5) * g + (hash2(ci, cj, SALT + 2) - 0.5) * 0.8 * g, y = (cj + 0.5) * g + (hash2(ci, cj, SALT + 3) - 0.5) * 0.8 * g;
+      if (!ptPart(x, y)) continue; // the cell's own point decides, so narrow spaces get density × area, not more
       const n = near(x, y, g * 0.5); if (n < 0) continue;
       const bx = P.x[n], by = P.y[n]; const e = envAt(bx, by, P.bed[n]);
       const ru = r.rules || {};

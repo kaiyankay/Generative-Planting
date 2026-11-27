@@ -540,7 +540,7 @@ async function main() {
     setConditionRules: (rules) => cond.setRules(rules), startBlank: (scope) => startBlank(scope, { confirmReplace: false }),
     enter: () => enterSite(), entered: () => st.entered,
     // ---- design (Integrated Design Prototype): mixes, assignments, brushes and AI share these calls
-    design: {
+    _designNS: {
       start: (o) => { const r = doc.start(o || {}); if (r.ok) setDesign('working', { silent: true }); return r; },
       active: () => doc.active(), state: () => (doc.state ? JSON.parse(JSON.stringify(doc.state)) : null),
       operations: () => JSON.parse(JSON.stringify(OPS)),
@@ -559,6 +559,8 @@ async function main() {
     },
     _store: store, _plan: plan, _scene: scene, _ui: st, _cs: cs,
   };
+  // GP.design() still answers which design is shown ('reference' | 'working'); its properties are the design calls
+  Object.assign(api.design, api._designNS); delete api._designNS;
   window.GP = api;
   ctx.api = api;
   ctx.dui = createDesignUI(ctx);
@@ -615,7 +617,7 @@ async function main() {
   }
   if (params.get('about') === '1') $('#btnSite').click();
   // first visit without any state in the URL: the site preset is shown first, then entered
-  if (!EMBED && ![...params.keys()].length) {
+  if (!EMBED && ![...params.keys()].filter((k) => !['kdb', 'knowledge'].includes(k)).length) {
     st.entered = false; app.classList.add('at-entry'); // not 'entry': that is the card's own class
     const e = $('#entry'); const beds = cs.designBeds(); const main = beds.filter((b) => 'ABC'.includes(b.props.style)).length;
     e.innerHTML = `<p class="kicker">Site preset</p><h1>${esc(preset.name)}</h1><p class="loc">${esc(preset.location || '')}</p>
@@ -624,10 +626,16 @@ async function main() {
       <div class="d-entry-c"><button class="btn primary" id="btnStartBlank" title="The 15 main beds are emptied; terrain, paths, trees and bed outlines stay">Empty beds</button><button class="btn" id="btnStartRef" title="Start from the reconstructed planting and paint over it">From the reference</button></div>
       <button class="lnk" id="btnEnter">Open site</button>`;
     e.hidden = false; $('#btnEnter').onclick = enterSite; $('#btnStartBlank').focus();
-    const startFrom = (from) => { enterSite(); const r = doc.start({ from }); if (r.ok) { setDesign('working', { silent: true }); setObs('plan'); fit(); } };
+    const startFrom = (from) => { enterSite(); const r = doc.start({ from }); if (r.ok) { setDesign('working', { silent: true }); setObs('plan'); fit(); ctx.dui.setTool('fill'); } };
     $('#btnStartBlank').onclick = () => startFrom('blank'); $('#btnStartRef').onclick = () => startFrom('reference');
   }
   if (params.get('newdesign') === '1') openDraftDialog();
+  if (params.get('demo') === '1') {
+    doc.start({ from: 'blank' });
+    dops.run([{ op: 'fill', beds: ['bed.B1', 'bed.B2', 'bed.B3N', 'bed.B3S', 'bed.B4', 'bed.B5'], mix: 'mix.dropseed-matrix' }, { op: 'fill', beds: ['bed.A1', 'bed.A2', 'bed.A3N', 'bed.A3S', 'bed.A4', 'bed.C1', 'bed.C2', 'bed.C3', 'bed.C4'], mix: 'mix.block-colour' },
+      { op: 'line', coordinates: [[-48, 6], [-42, 8.5], [-36, 9.5], [-30, 9], [-24, 10.5], [-18, 12], [-12, 12.5], [-6, 13]], widthM: 3, mode: 'drifts', mix: 'mix.organic-groups' }, { op: 'fill', beds: ['bed.TE'], mix: 'mix.under-trees' }], { label: 'demo design' });
+    setDesign('working', { silent: true }); if (pv !== 'axo' && pv !== '3d') setObs('plan'); fit();
+  }
   st._noSync = false; syncUrl();
   renderDesign(); renderStatus();
   if (restored && st.design === 'reference') $('#btnWorking').title = 'Your working design from last time is kept. Open it.';
