@@ -45,7 +45,8 @@ export function feedback(doc, comp = doc.compose()) {
   const open = [];
   const scope = st.base.from === 'blank' ? st.base.scope : [];
   for (const id of scope) { const b = doc.s.getObject(id); if (!b) continue; const left = covered ? diff(b.geometry, covered) : b.geometry; const a = area(left); if (a > 0.5) open.push({ bedId: id, areaM2: r1(a), share: r3(a / area(b.geometry)), geometry: left }); }
-  if (st.clears.length) { const cl = union(st.clears.map((c) => c.geometry)); const left = covered ? diff(cl, covered) : cl; const a = area(left); if (a > 0.5) open.push({ bedId: 'cleared', areaM2: r1(a), geometry: left }); }
+  const effClears = doc.effClears ? doc.effClears(st) : st.clears;
+  if (effClears.length) { const cl = union(effClears.map((c) => c.geometry)); const left = covered ? diff(cl, covered) : cl; const a = area(left); if (a > 0.5) open.push({ bedId: 'cleared', areaM2: r1(a), geometry: left }); }
   const cell = (k) => 0.45 * 0.45 * SQ3;
   const unplantedList = Object.entries(unplanted).map(([why, n]) => ({ why, label: REASONS[why] || why, count: n, approxM2: r1(n * cell(why)) })).sort((a, b) => b.count - a.count);
   const substitutions = Object.entries(subs).map(([k, n]) => { const [role, from, to, why] = k.split('|'); return { role, from, to, why, n }; }).sort((a, b) => b.n - a.n);

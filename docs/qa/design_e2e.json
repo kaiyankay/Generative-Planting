@@ -1,8 +1,8 @@
 {
  "runner": "headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels",
  "url": "http://127.0.0.1:8794/Generative-Planting/",
- "knowledgeDb": "gp-knowledge-e2e-1795753170",
- "started": "2026-11-26 21:19:30",
+ "knowledgeDb": "gp-knowledge-e2e-1795754744",
+ "started": "2026-11-26 21:45:44",
  "experiments": {
   "A": {
    "assignments": [
@@ -33,7 +33,7 @@
       },
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 804.5
+     "ms": 616.4
     },
     {
      "id": "as.2",
@@ -63,7 +63,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 853
+     "ms": 746.9
     }
    ],
    "totals": {
@@ -186,7 +186,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 197.2
+     "ms": 160.2
     }
    ],
    "check": {
@@ -217,7 +217,7 @@
       "why": {},
       "rule": "inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer"
      },
-     "ms": 37.8
+     "ms": 41.1
     }
    ]
   },
@@ -256,25 +256,34 @@
      ]
     },
     "as.5": {
-     "plants": 1033,
-     "underCrown": 0,
-     "speciesUnderCrown": {},
+     "plants": 2052,
+     "underCrown": 33,
+     "speciesUnderCrown": {
+      "sp.m-cornus-sericea": 33
+     },
      "unplanted": {
-      "blocked": 23
+      "blocked": 103,
+      "trunk": 4,
+      "crown": 131
      },
      "rules": [
+      {
+       "rule": "role-preference",
+       "label": "Roles shifted by a site rule",
+       "effect": "10 cells took another role than without the rule"
+      },
       {
        "rule": "crown-shade-knowledge",
        "label": "Under tree crowns: shade knowledge required",
        "basis": "design rule: under an existing tree crown (field.canopy, NAIP) only species whose recorded exposure includes part shade or shade, from a record that applies in Detroit",
        "field": "field.canopy",
-       "effect": "0 plants under crowns; 0 positions left unplanted"
+       "effect": "33 plants under crowns; 131 positions left unplanted"
       }
      ],
-     "minTrunkM": 16.59,
+     "minTrunkM": 0.63,
      "z": [
-      176.091,
-      176.44
+      175.55,
+      175.849
      ],
      "beds": [
       "bed.ME"
@@ -305,34 +314,34 @@
     },
     "on": {
      "plants": 7737,
-     "knownHydrology": 4240,
+     "knownHydrology": 5119,
      "meanZ": {
-      "dry": 175.855,
-      "moist": 175.611,
-      "wet": 175.605
+      "dry": 175.717,
+      "moist": 175.609,
+      "wet": 175.48
      },
      "n": {
-      "dry": 6,
-      "moist": 1233,
-      "wet": 3001
+      "dry": 1593,
+      "moist": 2504,
+      "wet": 1022
      }
     },
     "rules": [
      {
       "rule": "role-preference",
       "label": "Roles shifted by a site rule",
-      "effect": "4134 cells took another role than without the rule"
+      "effect": "1703 cells took another role than without the rule"
      },
      {
       "rule": "hyp-wetness",
       "label": "Hypothetical: lower ground is wetter",
-      "basis": "hydrology zone per species, official meadow lists (S-OGD-MEADOW); the wetness field itself is NOT site data",
+      "basis": "hydrology zone per species, official meadow lists (S-OGD-MEADOW); wetness = relative elevation within the space (175.38–175.87 m), NOT site data",
       "field": "hyp.low-ground-wetter",
       "hypothetical": true,
       "effect": "0 same-role substitutions, 0 positions unplanted"
      }
     ],
-    "substitutions": 26,
+    "substitutions": 41,
     "fields": [
      {
       "field": "field.elevation",
@@ -348,7 +357,7 @@
      },
      {
       "field": "hyp.low-ground-wetter",
-      "use": "HYPOTHETICAL scenario: species placed by the hydrology zone printed on the meadow lists",
+      "use": "HYPOTHETICAL scenario relative to this space (z 175.38–175.87 m, 3DEP): lowest third wet, middle moist, highest third dry; species placed by the hydrology zone printed on the meadow lists",
       "hypothetical": true
      }
     ]
@@ -502,9 +511,9 @@
     "results": [
      {
       "ok": true,
-      "recordId": "my-rec-mwyhrz6f-b9b07326",
-      "eventId": "ev-mwyhrz6f-de8151ac",
-      "revision": "base-ebbbf3db18e5+1e:da831391"
+      "recordId": "my-rec-mwyiiy7d-cc23e448",
+      "eventId": "ev-mwyiiy7d-df759f0c",
+      "revision": "base-ebbbf3db18e5+1e:6aa1c98d"
      }
     ],
     "errors": [],
@@ -612,7 +621,7 @@
    "experiment": "B",
    "name": "a curve drawn with the mouse becomes ONE assignment across ≥ 3 beds",
    "ok": true,
-   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 197.2}]"
+   "detail": "[{'id': 'as.3', 'type': 'line', 'label': 'Organic groups · curve drifts', 'mixId': 'mix.organic-groups', 'frozen': False, 'areaM2': 105.2, 'perennials': 672, 'bulbs': 270, 'density': 6.385, 'beds': ['bed.C1', 'bed.B1', 'bed.A1', 'bed.B3N'], 'outsideBedsM2': 30.584, 'validation': {'checked': 942, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 160.2}]"
   },
   {
    "experiment": "B",
@@ -624,7 +633,7 @@
    "experiment": "B",
    "name": "an area drawn across beds is clipped to the beds (one assignment, several beds, path area unplanted)",
    "ok": true,
-   "detail": "[{'id': 'as.4', 'type': 'area', 'label': 'Native meadow · painted area', 'mixId': 'mix.native-meadow', 'frozen': False, 'areaM2': 163.6, 'perennials': 874, 'bulbs': 0, 'density': 5.341, 'beds': ['bed.C1', 'bed.B1', 'bed.B2', 'bed.RG'], 'outsideBedsM2': 133.903, 'validation': {'checked': 874, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 37.8}]"
+   "detail": "[{'id': 'as.4', 'type': 'area', 'label': 'Native meadow · painted area', 'mixId': 'mix.native-meadow', 'frozen': False, 'areaM2': 163.6, 'perennials': 874, 'bulbs': 0, 'density': 5.341, 'beds': ['bed.C1', 'bed.B1', 'bed.B2', 'bed.RG'], 'outsideBedsM2': 133.903, 'validation': {'checked': 874, 'dropped': 0, 'why': {}, 'rule': 'inside its bed part · not in a path / structure · ≥ 0.55 × spacing from the nearest plant of the same layer'}, 'ms': 41.1}]"
   },
   {
    "experiment": "C",
@@ -642,13 +651,19 @@
    "experiment": "C",
    "name": "plants keep ≥ 0.6 m from existing tree centres (approximate trunks)",
    "ok": true,
-   "detail": "[5.78, 16.59]"
+   "detail": "[5.78, 0.63]"
+  },
+  {
+   "experiment": "C",
+   "name": "the same mix in an East Meadow area with a crown: Cornus under the crown, unqualified positions unplanted, open ground planted with every role",
+   "ok": true,
+   "detail": "{'plants': 2052, 'underCrown': 33, 'speciesUnderCrown': {'sp.m-cornus-sericea': 33}, 'unplanted': {'blocked': 103, 'trunk': 4, 'crown': 131}, 'rules': [{'rule': 'role-preference', 'label': 'Roles shifted by a site rule', 'effect': '10 cells took another role than without the rule'}, {'rule': 'crown-shade-knowledge', 'label': 'Under tree crowns: shade knowledge required', 'basis': 'design rule: under an existing tree crown (field.canopy, NAIP) only species whose recorded exposure includes part shade or shade, from a record that applies in Detroit', 'field': 'field.canopy', 'effect': '33 plants "
   },
   {
    "experiment": "C",
    "name": "the East Meadow area: the boardwalk inside it stays unplanted",
    "ok": true,
-   "detail": "{'blocked': 23}"
+   "detail": "{'blocked': 103, 'trunk': 4, 'crown': 131}"
   },
   {
    "experiment": "C",
@@ -658,15 +673,15 @@
   },
   {
    "experiment": "C",
-   "name": "scenario ON (hypothetical, flagged): obligate-wet species move to lower ground than upland species (≥ 0.10 m lower on average)",
+   "name": "scenario ON (hypothetical, flagged): species sort along the ground — mean z wet < moist < dry, wet ≥ 0.10 m below dry",
    "ok": true,
-   "detail": "{'plants': 7737, 'knownHydrology': 4240, 'meanZ': {'dry': 175.855, 'moist': 175.611, 'wet': 175.605}, 'n': {'dry': 6, 'moist': 1233, 'wet': 3001}}"
+   "detail": "{'plants': 7737, 'knownHydrology': 5119, 'meanZ': {'dry': 175.717, 'moist': 175.609, 'wet': 175.48}, 'n': {'dry': 1593, 'moist': 2504, 'wet': 1022}}"
   },
   {
    "experiment": "C",
    "name": "the scenario is labelled hypothetical in the result and its basis is the official list attribute",
    "ok": true,
-   "detail": "[{'rule': 'role-preference', 'label': 'Roles shifted by a site rule', 'effect': '4134 cells took another role than without the rule'}, {'rule': 'hyp-wetness', 'label': 'Hypothetical: lower ground is wetter', 'basis': 'hydrology zone per species, official meadow lists (S-OGD-MEADOW); the wetness field itself is NOT site data', 'field': 'hyp.low-ground-wetter', 'hypothetical': True, 'effect': '0 same-role substitutions, 0 positions unplanted'}]"
+   "detail": "[{'rule': 'role-preference', 'label': 'Roles shifted by a site rule', 'effect': '1703 cells took another role than without the rule'}, {'rule': 'hyp-wetness', 'label': 'Hypothetical: lower ground is wetter', 'basis': 'hydrology zone per species, official meadow lists (S-OGD-MEADOW); wetness = relative elevation within the space (175.38–175.87 m), NOT site data', 'field': 'hyp.low-ground-wetter', 'hypothetical': True, 'effect': '0 same-role substitutions, 0 positions unplanted'}]"
   },
   {
    "experiment": "C",
@@ -678,7 +693,7 @@
    "experiment": "D",
    "name": "Keep brush: B5 kept as a frozen snapshot",
    "ok": true,
-   "detail": "[{'id': 'as.7', 'order': 5, 'frozen': True, 'created': '2026-11-27T04:37:55.620Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
+   "detail": "[{'id': 'as.7', 'order': 5, 'frozen': True, 'created': '2026-11-27T04:59:04.958Z', 'params': {'seed': 0, 'densityScale': 1}, 'type': 'keep', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[27.091, -11.497], [42.841, -11.497], [43.036, -11.238], [43.203, -10.93], [43.369, -10.622], [43.406, -10.281], [43.406, 17.719], [43.265, 18.033], [43.099, 18.341], [42.933, 18.649], [42.623, 18.717], [27.923, 18.717], [27.588, 18.693], [27.421, 18.385], [27.255, 18.077], [27.091, 17.768], [27.091, -11.497]]]]}, 'mixId': None, 'label': 'kept 2462 plants', 'frozenPlants': 2462}]"
   },
   {
    "experiment": "D",
@@ -857,6 +872,6 @@
    "caption": "The iterated design in plan"
   }
  ],
- "finished": "2026-11-26 21:43:59",
- "summary": "38/38 checks passed"
+ "finished": "2026-11-26 22:04:48",
+ "summary": "39/39 checks passed"
 }

@@ -78,7 +78,7 @@ class Page:
         return self.js(f"(() => {{ const v = GP.viewState().view; if (v === 'plan') return GP._plan.T({x}, {y}); const s = GP._scene.screenOf({x}, {y}); return s; }})()")
 
     def shot(self, path):
-        self.mouse("mouseMoved", 700, 8)  # pointer on the bar: no hover tag over the canvas
+        self.mouse("mouseMoved", 130, 860)  # pointer over the palette footer / entry card: no hover tag over the canvas
         self.js("new Promise((r) => { const t = setTimeout(r, 1500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); })")
         time.sleep(0.35)
         open(path, "wb").write(base64.b64decode(self("Page.captureScreenshot", format="png")["data"]))

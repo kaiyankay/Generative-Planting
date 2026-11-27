@@ -1,7 +1,7 @@
-# Design e2e experiments — 38/38 checks passed
+# Design e2e experiments — 39/39 checks passed
 
-Runner: headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels. Started 2026-11-26 21:19:30, finished 2026-11-26 21:43:59.
-Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a test database (`gp-knowledge-e2e-1795753170`).
+Runner: headless Chrome (SwiftShader) over the DevTools protocol; real mouse input events for brushes and panels. Started 2026-11-26 21:45:44, finished 2026-11-26 22:04:48.
+Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a test database (`gp-knowledge-e2e-1795754744`).
 
 ## Checks
 
@@ -38,9 +38,10 @@ Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a 
 - PASS — Under trees in TE: under the existing crown only species with shade knowledge applying in Detroit (Cornus sericea, USDA North America record)
 - PASS — positions under the crown with no qualified species are left unplanted, with the reason
 - PASS — plants keep ≥ 0.6 m from existing tree centres (approximate trunks)
+- PASS — the same mix in an East Meadow area with a crown: Cornus under the crown, unqualified positions unplanted, open ground planted with every role
 - PASS — the East Meadow area: the boardwalk inside it stays unplanted
 - PASS — scenario OFF: species of every hydrology class are spread over the same ground (mean z of wet ≈ dry, within 0.05 m)
-- PASS — scenario ON (hypothetical, flagged): obligate-wet species move to lower ground than upland species (≥ 0.10 m lower on average)
+- PASS — scenario ON (hypothetical, flagged): species sort along the ground — mean z wet < moist < dry, wet ≥ 0.10 m below dry
 - PASS — the scenario is labelled hypothetical in the result and its basis is the official list attribute
 - PASS — role rule on a real field: Dropseed emergents all ≥ 0.6 m from paths (distance-to-path, OSM)
 
@@ -70,9 +71,9 @@ Served at `http://127.0.0.1:8794/Generative-Planting/`; personal knowledge in a 
 - **B** curve: Organic groups · curve drifts, beds C1, B1, A1, B3N, 672 perennials, 30.584 m² of the band on paths (unplanted); check {'plants': 942, 'onPathOrOutside': 0}.
 - **B** area: Native meadow · painted area, beds C1, B1, B2, RG, 874 perennials, 133.903 m² outside beds.
 - **C** Under trees as.4: 936 plants, 4 under crowns {'sp.m-cornus-sericea': 4}, unplanted {'crown': 20}, min distance to tree centre 5.78 m, z [175.951, 176.679].
-- **C** Under trees as.5: 1033 plants, 0 under crowns {}, unplanted {'blocked': 23}, min distance to tree centre 16.59 m, z [176.091, 176.44].
+- **C** Under trees as.5: 2052 plants, 33 under crowns {'sp.m-cornus-sericea': 33}, unplanted {'blocked': 103, 'trunk': 4, 'crown': 131}, min distance to tree centre 0.63 m, z [175.55, 175.849].
 - **C** shade knowledge applying in Detroit: {'sp.m-cornus-sericea': True, 'sp.m-geranium-maculatum': None, 'sp.m-packera-aurea': None, 'sp.aquilegia-canadensis': None, 'sp.m-carex-radiata': None}
-- **C** hypothetical wetness: mean z by hydrology class OFF {'dry': 175.607, 'moist': 175.606, 'wet': 175.608} (n {'dry': 3769, 'moist': 2011, 'wet': 407}) → ON {'dry': 175.855, 'moist': 175.611, 'wet': 175.605} (n {'dry': 6, 'moist': 1233, 'wet': 3001}); 26 substitution kinds.
+- **C** hypothetical wetness: mean z by hydrology class OFF {'dry': 175.607, 'moist': 175.606, 'wet': 175.608} (n {'dry': 3769, 'moist': 2011, 'wet': 407}) → ON {'dry': 175.717, 'moist': 175.609, 'wet': 175.48} (n {'dry': 1593, 'moist': 2504, 'wet': 1022}); 41 substitution kinds.
 - **C** edge rule: {'emergents': 88, 'minDistanceToPathM': 0.61, 'rule': 0.6}.
 - **D** Dropseed matrix v1 → v3: Long-lived matrix 0.717; Groups 0.27; Emergents 0.076; Spring bulbs 0.133 → Long-lived matrix 0.511; Groups 0.479; Emergents 0.073; Spring bulbs 0.133
   - kept B5 (rows, hash) before/after: [[2462, 1749648819], [2462, 1749648819]]; local repaint outside-area (rows, hash) {'outsideBefore': [24632, 1148101423], 'outsideAfter': [24632, 1148101423]}.

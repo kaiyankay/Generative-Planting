@@ -21,7 +21,7 @@ export class DesignDoc {
   constructor({ store, cs, library, site, initialMixes }) {
     this.s = store; this.cs = cs; this.lib = library; this.site = site;
     this.initialMixes = initialMixes || [];
-    this.state = null; this.past = []; this.future = []; this.cache = new Map(); this.applied = { ids: new Set(), clears: 0 };
+    this.state = null; this.past = []; this.future = []; this.cache = new Map(); this.applied = { ids: new Set(), clears: [] };
     this.listeners = new Set(); this.last = null; this.busy = false;
     this._bedBoxes = new Map();
   }
@@ -50,7 +50,7 @@ export class DesignDoc {
     const r = this.s.createDraft({ from, scope }); if (!r.ok) return r;
     this.s.draft.designManaged = true;
     this.state = this.fresh({ from, scope: this.s.draft.scope });
-    this.past = []; this.future = []; this.applied = { ids: new Set(), clears: 0 }; this.cache.clear();
+    this.past = []; this.future = []; this.applied = { ids: new Set(), clears: [] }; this.cache.clear();
     this._persist(); this.emit({ type: 'start', state: this.state });
     return { ok: true, base: this.state.base, mixes: this.state.mixes.length };
   }
@@ -69,7 +69,7 @@ export class DesignDoc {
   }
   active() { return !!(this.state && this.s.draft); }
   _persist() { try { if (this.state) localStorage.setItem(KEY, JSON.stringify(this.state)); else localStorage.removeItem(KEY); } catch { /* storage full or blocked: the document lives for this session */ } }
-  discard() { this.state = null; this.past = []; this.future = []; this.applied = { ids: new Set(), clears: 0 }; this._persist(); }
+  discard() { this.state = null; this.past = []; this.future = []; this.applied = { ids: new Set(), clears: [] }; this._persist(); }
 
   // ---------------------------------------------------------------- generation (cached per assignment content)
   _key(a, state) {
@@ -141,7 +141,10 @@ export class DesignDoc {
   }
 
   // ---------------------------------------------------------------- commit / undo / redo / preview
-  _clearOpsFor(state) { return state.clears.map((c) => ({ op: 'clearArea', geometry: c.geometry, note: c.note })); }
+  // a clear lives with the paint (or erase) that made it: remove that space and the planting under it comes back
+  effClears(state = this.state) { const ids = new Set(state.assignments.map((a) => a.id)); return state.clears.filter((c) => ids.has(c.assignmentId)); }
+  _clearKey(c) { return c.assignmentId + '|' + area(c.geometry).toFixed(3); }
+  _clearOpsFor(state) { return this.effClears(state).map((c) => ({ op: 'clearArea', geometry: c.geometry, note: c.note })); }
   // apply a new state: history, store patch (diff), persistence, events. Returns the composition and the store result.
   commit(next, { label = 'change', history = true } = {}) {
     const t0 = now();
@@ -154,20 +157,21 @@ export class DesignDoc {
   _apply(next) {
     const comp = this.compose(next); const target = this.placements(comp);
     const tIds = new Set(target.map((p) => p.id));
-    const legacyClears = this.applied.clears; let rebuilt = false, r;
-    const needRebuild = next.clears.length < legacyClears || !this.s.draft || (this.s.draft.inst.n - this.s.liveCount > 90000);
+    const done = this.applied.clears; const want = this.effClears(next); const wantK = want.map((c) => this._clearKey(c)); let rebuilt = false, r;
+    const prefix = done.length <= wantK.length && done.every((k, i) => wantK[i] === k);
+    const needRebuild = !prefix || !this.s.draft || (this.s.draft.inst.n - this.s.liveCount > 90000);
     this.state = next;
     if (needRebuild) { r = this._rebuild(next, target); rebuilt = true; }
     else {
       const cur = new Set(this.s.draft.model.placements.filter((p) => p.id.startsWith(DESIGN_PREFIX)).map((p) => p.id));
       const ops = [];
-      for (const c of next.clears.slice(legacyClears)) ops.push({ op: 'clearArea', geometry: c.geometry, note: c.note });
+      for (const c of want.slice(done.length)) ops.push({ op: 'clearArea', geometry: c.geometry, note: c.note });
       for (const id of cur) if (!tIds.has(id)) ops.push({ op: 'remove', target: id });
       for (const p of target) if (!cur.has(p.id)) ops.push({ op: 'add', collection: 'placements', value: p });
       r = ops.length ? this.s.applyPatch(ops) : { ok: true, applied: 0, changes: {} };
       if (!r.ok) { console.warn('design patch refused', r.errors); r = this._rebuild(next, target); rebuilt = true; }
     }
-    if (r.ok) { this.applied = { ids: tIds, clears: next.clears.length }; if (this.s.scenario !== 'working') this.s.setScenario('working'); }
+    if (r.ok) { this.applied = { ids: tIds, clears: wantK }; if (this.s.scenario !== 'working') this.s.setScenario('working'); }
     const summary = { ok: r.ok, rebuilt, placements: target.length, plants: target.reduce((a, p) => a + p.plants.length, 0), errors: r.ok ? null : r.errors };
     return { ok: r.ok, comp, target, store: r, summary };
   }
@@ -181,7 +185,7 @@ export class DesignDoc {
     if (!ops.length) this.s.setScenario('working');
     return r;
   }
-  rebuild() { const comp = this.compose(this.state); const target = this.placements(comp); const r = this._rebuild(this.state, target); if (r.ok) this.applied = { ids: new Set(target.map((p) => p.id)), clears: this.state.clears.length }; this.emit({ type: 'rebuild', state: this.state }); return { ok: r.ok, plants: target.reduce((a, p) => a + p.plants.length, 0) }; }
+  rebuild() { const comp = this.compose(this.state); const target = this.placements(comp); const r = this._rebuild(this.state, target); if (r.ok) this.applied = { ids: new Set(target.map((p) => p.id)), clears: this.effClears(this.state).map((c) => this._clearKey(c)) }; this.emit({ type: 'rebuild', state: this.state }); return { ok: r.ok, plants: target.reduce((a, p) => a + p.plants.length, 0) }; }
   undo() { if (!this.past.length) return { ok: false, error: 'nothing to undo' }; this.future.push(JSON.stringify(this.state)); const prev = JSON.parse(this.past.pop()); const res = this._apply(prev); this.last = { label: 'undo', ...res.summary }; this._persist(); this.emit({ type: 'undo', state: this.state, result: res }); return { ok: res.ok, ...res.summary }; }
   redo() { if (!this.future.length) return { ok: false, error: 'nothing to redo' }; this.past.push(JSON.stringify(this.state)); const nx = JSON.parse(this.future.pop()); const res = this._apply(nx); this.last = { label: 'redo', ...res.summary }; this._persist(); this.emit({ type: 'redo', state: this.state, result: res }); return { ok: res.ok, ...res.summary }; }
   // composition of a candidate state without touching the store (Preview)
