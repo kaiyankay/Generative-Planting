@@ -1,6 +1,6 @@
 # Generative Planting · Integrated Design Prototype — 中文交接报告
 
-日期：2026-11-26 · 分支：本地 `integration/design-prototype`（含 Knowledge 模块，完整验收版）；GitHub `integration/design-prototype`（不含待授权的 Knowledge 资料，见 §9）
+日期：2026-11-26 · 分支：本地 `integration/design-prototype`（含 Knowledge 模块，完整验收版，未 push）；GitHub `integration/design-prototype-public`（同样的设计层，不含待授权的 Knowledge 资料，见 §9）
 本地打开：`python3 -I tools/serve.py --port 8790` → http://127.0.0.1:8790/ （无缓存静态服务器；Claude 预览配置名 `gp-design`）
 
 <!-- RESULTS -->
@@ -98,4 +98,33 @@ Point / Line / Area 是几何；Matrix / Blocks / Groups / Mixed 是配置方法
 - `design-library.json` 只存事实（种名 → 名录上印的水文分区，附来源 S-OGD-MEADOW），PDF 本身仍在 `private-inputs/`。请确认是否接受公开。
 - 没有覆盖 main、没有动 Knowledge Agent 的 worktree（那里还有一个未提交的 `tools/knowledge/llm/`，未触碰）。
 
-<!-- LIMITS -->
+## 10. 计算方法（摘要）与数据来源
+
+- 方法细节：[DESIGN_CONTRACT.md](DESIGN_CONTRACT.md)；研究依据：[INTEGRATED_RESEARCH.md](INTEGRATED_RESEARCH.md)。
+- 位置：世界坐标锚定的六边形格网（Mix 基础角色的份额加权株距，±13 % 哈希抖动）；块 / 组的种子在抖动网格上，各向异性单元；matrix / intermingled 按 R2 低差异抖动逐株选择；overlay 每格一株、取代最近的基础植物；ephemeral 为椭圆漂移内的细格网。同一地点在任何 Assignment 中给出相同答案 → 局部修改不会重排其他区域（实验 D 验证）。
+- 优先级：后画的空间覆盖先画的（只在自身范围内）；Keep / Freeze 的空间高于一切；接缝处同层植物间距 ≥ 0.6 × 株距。
+- 数据来源：OSM（床、路、构筑物）、USGS 3DEP 1 m（高程、坡度）、USGS NAIP（现有树冠）、Oudolf 2019/2020 图例与 2026 官方植物名录（种、图纸角色）、2026 官方 East / West Meadow 名录（水文分区，S-OGD-MEADOW）、Planting Intelligence 知识库（planting-db d577104 快照 + 个人事件；USDA PLANTS、MOBOT、RHS、BC eFlora、iNaturalist 等记录，按地点适用）。
+- 运行：静态 ES modules，无 Node；`tools/serve.py`（无缓存）。整个主花园（15 床、约 2,936 m²）一次填色约 2 s（桌面浏览器）。
+
+## 11. 当前限制（需要你知道的）
+
+1. **没有 LLM**：无授权接入方式、无 API 费用。自然语言不被解释；结构化操作接口与设计上下文已就绪，接入模型后由模型提出操作、引擎执行。
+2. **Detroit 物种知识很少**：光照只有 Cornus sericea 有适用记录（USDA，North America）；花期覆盖率约 0.1 %。季节视图因此大多为 unknown——这是真实状态，可以在植物卡片里逐个补充。Under trees 因此仍是待完成模板。
+3. **比例与株距是设计输入**：图纸没有公布各种的真实比例，初始等权；株距、块大小、密度都是可编辑的假设。功能角色（暖季 / 冷季 / 固氮 / 动态填充）对 Native meadow 是设计假设，已标注。
+4. **环境条件**：日照、土壤湿度、pH 仍 unknown；湿度只以假设情景出现（相对每个空间的高程，可关闭，处处标注 hypothetical）。树干位置用 NAIP 树冠中心近似。
+5. **不做生长 / 多年生态预测**：没有无依据的动画或评分。
+6. **3D**：空间轮廓、名称标签、月份着色只在平面图；3D 显示植物与地面色块。
+7. **交互**：画笔需要指针；非指针路径是 JSON 操作。Mix 编辑仍是表单（评审建议：直接拖动色板上的角色条——未做）。
+8. **持久化**：设计文档保存在本浏览器 localStorage；导出用 ⋯ › Export working design（含所有设计植物）。
+9. **GitHub 分支不含 Knowledge 模块**（见 §9）：公开分支上植物库为 unavailable，Under trees 在树冠下不会种植任何植物（因为没有任何遮阴知识可用），实验 E 只能在本地完整分支复现。
+
+## 12. 需要你决定的事项
+
+1. 是否同意公开 Knowledge 模块中的 Robertson 数字化表与 Metro Vancouver 原文引语（决定后可把本地完整分支 push）。
+2. `design-library.json`（官方草甸名录印刷的水文分区，事实 + 来源）是否可以公开。
+3. 初始 Mix 的物种子集、等权比例、株距（0.40–0.80 m）、块大小（1.6–6 m²）是否符合你的设计意图。
+4. Native meadow 四个功能角色的物种归类（目前是设计假设）。
+5. 「树冠下需要遮阴知识」与「emergents 离路 ≥ 0.6 m」两条规则的阈值。
+6. 是否需要把 Mix 编辑改成直接在画布上拖动角色比例（评审的主要建议）。
+7. 合并 / 发布：本轮没有覆盖 main，也没有部署 Pages。
+

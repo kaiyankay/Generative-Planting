@@ -644,6 +644,7 @@ async function main() {
   emit('ready', { site: preset.id, api: api.api });
   if (params.get('knowledge') !== '0') library.loadKnowledge({ db: params.get('kdb') || undefined }).then((r) => {
     document.documentElement.dataset.knowledge = r.ok ? 'loaded' : 'unavailable';
+    if (!r.ok) { const k = document.querySelector('#designMenu [data-a=knowledge]'); if (k) k.hidden = true; } // a checkout without the knowledge module
     if (r.ok && doc.active()) doc.commit(doc.clone(), { label: 'plant knowledge loaded', history: false });
     emit('knowledge', r);
   });
