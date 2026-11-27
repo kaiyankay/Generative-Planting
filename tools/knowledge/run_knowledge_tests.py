@@ -3,7 +3,9 @@
 
   python3 -I tools/knowledge/run_knowledge_tests.py [--url URL]
 
-Without --url the repository is served on a free local port under /Generative-Planting/ (the GitHub Pages base path).
+Without --url the repository is served on a free local port under /Generative-Planting/ (the GitHub Pages base path) by the
+knowledge server's own handler (tools/knowledge/server.py), so the Ask tests reach the real /api endpoints; no model is called
+unless that server reports Claude connected (SDK + credentials + GP_CLAUDE_ALLOW_CALLS=1), and the tests never ask it to.
 Writes docs/qa/knowledge_browser_tests.json and docs/qa/knowledge_parity.json (the fixed event script the browser built,
 its query results, and the effective record ids), then runs `kq.py parity` on it.
 The private P57 fixture is only served when private-inputs/ exists locally; elsewhere that test is reported as skipped.
@@ -20,8 +22,13 @@ def main():
     srv = tmp = None; url = a.url
     if not url:
         tmp = tempfile.mkdtemp(); os.symlink(ROOT, os.path.join(tmp, "Generative-Planting"))
-        h = functools.partial(SimpleHTTPRequestHandler, directory=tmp); h.log_message = lambda *x, **k: None  # quiet
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), h); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import server as ks
+        class TestHandler(ks.Handler):
+            serve_dir = tmp
+            deny = ("/.git", "/.env", "/.claude")            # the local private P57 fixture is served to this local run only, as before
+            def log_message(self, *x, **k): pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), TestHandler); threading.Thread(target=srv.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{srv.server_address[1]}/Generative-Planting/knowledge/tests.html"
     t0 = time.time()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

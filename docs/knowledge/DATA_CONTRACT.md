@@ -130,3 +130,17 @@ Rebuild with a new planting-db SHA (`build_seed.py --sha …`) → new `baseVers
 | `cites {text, url}` | personal note (optional) | a reference the designer relies on; the record's source is still `me` |
 
 Rules added: a revision's `context` starts empty (place only if given, time = the day written); list membership is one record per (plant, list) with `datasetRows` listing every source row; place relation for retrieval = same / within / broader / elsewhere / unknown.
+
+## Part B addition — Claude-assisted records (backwards compatible)
+
+A record the designer confirmed from a Claude extraction preview is an ordinary personal `add_record`. Its `sourceRefs` is `[{ sourceId: "me" }]` and its `statement` is the designer's (possibly edited) text. It also carries:
+
+```json
+"extraction": { "method": "claude", "model": "claude-sonnet-5-5", "at": "…", "input": "the raw words, verbatim",
+                "proposed": { …the model's statement as returned… }, "summary": "…or null", "topic": "behaviour",
+                "confirmedBy": "designer", "edited": true }
+```
+
+- Several statements, or new provisional plants, are confirmed as one `batch` event, so one undo removes all of it.
+- `extraction: "not_run"` (free text saved without extraction) is unchanged.
+- Retrieval flags `method: "claude"` records as *structured by a language model from the designer's words; every field confirmed by the designer*, in both `kb.js` and `kq.py`.

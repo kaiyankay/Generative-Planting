@@ -1,27 +1,32 @@
-// Add knowledge — one entry. The designer first says what they know (a name, a sentence, a list, a table, a file); the dialog
-// then shows, deterministically, what it can link and asks only for what that kind of input needs. No AI is connected:
-// text is kept word for word, linked only to what the designer confirms; unknown stays unknown.
+// Add / Ask — one composer in the right column, one text box. Add: the designer says what they know (a name, a sentence, a list,
+// a table, a file); the panel shows, deterministically, what it can link and asks only for what that input needs. With Claude
+// connected, "Understand with Claude" proposes an editable structured preview; nothing is saved until the designer confirms, and
+// the raw words are kept with every record. Ask: retrieval here plus, when connected, Claude's answer with its citations.
 import { esc, sci, trim, icon, kindLabel } from './ui.js';
 import * as A from './analysis.js';
 import { planAddPlant, detectSubjects, makeNote, NOTE_KINDS, parseCSV, parseJSONTable, guessNameColumn, planTableImport, planFile } from './ingest.js';
+import { AskTab, LLM } from './ask.js';
 
 const normWord = s => String(s || '').toLowerCase();
 const KIND_CUES = [[/\b(prefer|favourite|favorite|like to use|love)\b|偏好|喜欢/i, 'preference'], [/\b(i saw|observed|noticed|measured|counted|in my garden)\b|观察|看到/i, 'observation'], [/\b(project|client|brief|site requirement)\b|项目/i, 'project_requirement'], [/\b(i use|we use|works|in my experience|always|never|tends to)\b|经验|使用/i, 'practice']];
 
 export class AddDialog {
-  constructor(el, app) { this.d = el; this.app = app; this.isOpen = false; }
+  constructor(el, app) { this.d = el; this.app = app; this.isOpen = false; this.suspended = false; this.tab = 'add'; }
 
   open(ctx = {}) {
-    this.ctx = ctx; this.mode = null; this.forced = null; this.file = null; this.table = null; this.isOpen = true;
+    this.ctx = ctx; this.mode = null; this.forced = null; this.file = null; this.table = null; this.isOpen = true; this.suspended = false; this.preview = null;
     this.subjects = new Set(ctx.subjects || []); this.off = new Set(); this.kind = null; this.place = undefined; this.cite = null;
-    this.d.innerHTML = `<div class="ahead"><h3>Add knowledge</h3><button class="iconbtn" data-x aria-label="Close">${icon('close', 16)}</button></div>
+    this.tab = ctx.tab || 'add'; this.asker = new AskTab(this, ctx);
+    this.d.innerHTML = `<div class="ahead"><div class="atabs" role="tablist" aria-label="Add or ask"><button role="tab" data-tab="add">Add knowledge</button><button role="tab" data-tab="ask">Ask</button></div><button class="iconbtn" data-x aria-label="Close">${icon('close', 16)}</button></div>
       <div class="abody"><div id="adAbout"></div>
-        <textarea class="addbox" id="adText" aria-label="What you know" placeholder="A plant name, a sentence from your practice, a plant list or a pasted table">${esc(ctx.text || '')}</textarea>
-        <div style="display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-top:6px;font-size:12px"><label class="btn small quiet" style="cursor:pointer">${icon('file', 14)} File<input type="file" id="adFile" hidden></label><span class="dim" id="adAs"></span></div>
+        <textarea class="addbox" id="adText" aria-label="Your words"></textarea>
+        <div class="adline"><label class="btn small quiet" id="adFileL" style="cursor:pointer">${icon('file', 14)} File<input type="file" id="adFile" hidden></label><span class="dim" id="adAs"></span></div>
         <div id="adOut"></div></div>`;
     this.d.querySelector('[data-x]').onclick = () => this.close();
-    this.ta = this.d.querySelector('#adText');
-    this.ta.oninput = () => { this.file = null; this.table = null; this.forced = null; this.update(); };
+    this.d.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => this.setTab(b.dataset.tab));
+    this.ta = this.d.querySelector('#adText'); this.ta.value = ctx.text || '';
+    this.ta.oninput = () => { this.file = null; this.table = null; if (this.forced === 'preview') this.preview = null; this.forced = null; this.update(); };
+    this.ta.onkeydown = e => { if (this.tab === 'ask' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.d.querySelector('[data-retrieve]')?.click(); } };
     this.d.querySelector('#adFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; this.file = f;
       if (/\.(csv|tsv|json)$/i.test(f.name) || /csv|json/.test(f.type)) { const txt = await f.text(); try { this.table = /\.json$/i.test(f.name) ? parseJSONTable(txt) : parseCSV(/\.tsv$/i.test(f.name) ? txt.replace(/\t/g, ',') : txt); this.table.name = f.name; this.forced = 'table'; } catch (err) { this.forced = 'document'; this.err = err.message; } }
       else this.forced = 'document';
@@ -29,7 +34,12 @@ export class AddDialog {
     this.app.renderInspector();
     this.update(); this.ta.focus();
   }
-  close() { this.isOpen = false; this.d.hidden = true; this.app.highlight([]); this.app.renderInspector(); this.app.markSelection(); }
+  /** Same text box, other job: what was typed stays. */
+  setTab(t) { this.tab = t; if (t === 'ask') { this.forced = this.forced === 'preview' ? null : this.forced; this.app.highlight([]); } this.update(); this.ta.focus(); }
+  close() { this.isOpen = false; this.suspended = false; this.d.hidden = true; this.app.highlight([]); this.app.renderInspector(); this.app.markSelection(); }
+  /** Step aside for the inspector (a reference was followed) and keep everything for "Back". */
+  suspend() { this.isOpen = false; this.suspended = true; this.d.hidden = true; }
+  resume() { this.isOpen = true; this.suspended = false; this.app.renderInspector(); }
 
   /** What kind of input this is — by its form only (no language model). */
   interpret(text) {
@@ -43,6 +53,13 @@ export class AddDialog {
   }
 
   update() {
+    this.d.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
+    const asking = this.tab === 'ask';
+    this.ta.placeholder = asking ? 'Ask about plants, places, research or your own notes' : 'A plant name, a sentence from your practice, a plant list or a pasted table';
+    this.ta.setAttribute('aria-label', asking ? 'Your question' : 'What you know');
+    this.d.querySelector('#adFileL').hidden = asking;
+    if (asking) { this.d.querySelector('#adAs').innerHTML = ''; this.d.querySelector('#adAbout').innerHTML = ''; this.asker.render(this.d.querySelector('#adOut'), this.ta.value); return; }
+    if (this.forced === 'preview' && this.preview) { this.d.querySelector('#adAs').innerHTML = ''; return this.previewView(this.d.querySelector('#adOut')); }
     const kb = this.app.kb; const text = this.ta.value; const mode = this.interpret(text); this.mode = mode;
     const about = [...this.subjects].filter(id => kb.state.entities.has(id));
     this.d.querySelector('#adAbout').innerHTML = about.length && mode === 'document' ? `<div class="chips" style="margin-bottom:8px"><span class="dim" style="font-size:12px">About</span>${about.map(id => `<span class="chip on">${A.isPlant(kb.state.entities.get(id)) ? sci(kb.label(id)) : esc(kb.label(id))}</span>`).join('')}</div>` : '';
@@ -92,8 +109,12 @@ export class AddDialog {
       <h4>This is</h4><div class="choice">${Object.entries(NOTE_KINDS).map(([k, l]) => `<button role="radio" data-k="${k}" aria-checked="${k === kind}">${esc(l.split(' (')[0])}</button>`).join('')}</div>${cue && !this.kind ? `<p class="dim" style="font-size:11px;margin:4px 0 0">from “${esc(text.match(cue[0])[0])}”</p>` : ''}
       <h4>Where</h4><select id="adPlace" style="border:0;border-bottom:1px solid var(--rule-2);padding:4px 0;min-width:240px"><option value="">not stated</option>${places.map(p => `<option value="${esc(p.id)}" ${p.id === place ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>${placeHit && this.place === undefined ? ` <span class="dim" style="font-size:11px">from your text</span>` : ''}
       <div style="margin-top:10px">${this.cite ? `<div class="form" style="grid-template-columns:1fr 1fr;display:grid;gap:10px"><label>Reference you rely on<input id="adCite" value="${esc(this.cite.text || '')}" placeholder="e.g. Rainer & West 2015, p. 112"></label><label>Link<input id="adCiteUrl" value="${esc(this.cite.url || '')}" placeholder="https://…"></label></div>` : `<button class="btn small quiet" data-cite>+ Reference</button>`}</div>
-      <div class="dfoot"><button class="btn primary mine" data-save>Save</button></div></div>`;
+      <div class="dfoot"><button class="btn primary mine" data-save>Save</button><button class="btn box" data-understand disabled title="Claude proposes a structured preview of your words; nothing is saved until you confirm">Understand with Claude</button></div>
+      <p class="dim xnote" id="adX"></p></div>`;
     out.innerHTML = h;
+    const ub = out.querySelector('[data-understand]');
+    LLM.status().then(st => { if (!ub.isConnected) return; ub.disabled = !st.connected; out.querySelector('#adX').textContent = st.connected ? '' : 'Claude is not connected — Save keeps your words as written. The Ask tab shows what is missing.'; });
+    ub.onclick = () => this.understand(text);
     A_.highlight(ids.filter(id => !this.off.has(id)));
     out.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; this.off.has(id) ? this.off.delete(id) : this.off.add(id); this.subjects.add(id); this.update(); });
     out.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { this.kind = b.dataset.k; this.update(); });
@@ -111,6 +132,77 @@ export class AddDialog {
       if (cite?.text || cite?.url) ev.record.cites = cite;
       if (A_.commit(ev, 'Saved to your knowledge')) { this.close(); A_.select({ kind: 'record', id: ev.record.id }); }
     };
+  }
+
+  // ---- Claude-assisted understanding: an editable preview, saved only on confirmation ----
+  async understand(text) {
+    const out = this.d.querySelector('#adOut'); const x = out.querySelector('#adX'); const ub = out.querySelector('[data-understand]');
+    ub.disabled = true; x.textContent = 'Claude is reading your words…';
+    const r = await LLM.post('/api/ingest/extract', { text, layer: 'combined', activeRevision: this.app.kb.activeRevision, events: this.app.kb.events });
+    if (r.status !== 200 || r.body?.status !== 'preview') { ub.disabled = false; x.textContent = r.body?.status === 'not_connected' ? 'Claude is not connected.' : 'Claude could not read it: ' + (r.body?.error || r.body?.status || 'HTTP ' + r.status); return; }
+    this.showPreview(r.body);
+  }
+  /** Show a preview returned by the server (tests pass a labelled fixture). Unknown ids are cleared; nothing is applied here. */
+  showPreview(res) {
+    const kb = this.app.kb;
+    const sts = (res.preview?.statements || []).map(s => ({ on: true, text: s.text || '', kind: NOTE_KINDS[s.kind] ? s.kind : 'note', place: kb.state.entities.has(s.place_id) ? s.place_id : '', time: s.time || '', conditions: (s.conditions || []).join('; '), summary: s.value || '', topic: s.topic || 'other', uncertain: (s.uncertain || []).slice(),
+      subjects: (s.subjects || []).map(x => ({ name: x.name_as_written, id: kb.state.entities.has(x.entity_id) ? x.entity_id : '', on: !!kb.state.entities.has(x.entity_id), addNew: false })), orig: s }));
+    this.preview = { res, sts }; this.forced = 'preview'; this.update();
+  }
+  previewView(out) {
+    const A_ = this.app; const kb = A_.kb; const { res, sts } = this.preview;
+    const places = [...kb.state.entities.values()].filter(e => e.facet === 'place');
+    out.innerHTML = `<div class="understood xprev"><p class="note">Proposed by ${esc(res.model || 'Claude')} from your words. Edit anything; only what you confirm is saved, with your original text kept beside it.</p>
+      ${sts.map((s, i) => `<div class="xst ${s.on ? '' : 'off'}" data-i="${i}">
+        <label class="xon"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}> Statement ${i + 1}</label>
+        <textarea data-f="text" rows="2" aria-label="Statement ${i + 1} text">${esc(s.text)}</textarea>
+        <h4>About</h4><div class="chips">${s.subjects.map((x, j) => x.id ? `<button class="chip ${x.on ? 'on' : 'off'}" data-subj="${j}" title="${x.on ? 'linked — click to unlink' : 'not linked — click to link'}">${A.isPlant(kb.state.entities.get(x.id)) ? sci(kb.label(x.id)) : esc(kb.label(x.id))}</button>` : `<button class="chip ${x.addNew ? 'on' : ''}" data-newp="${j}" title="not in the knowledge — click to add it as a new provisional plant">${x.addNew ? '' : '+ '}${sci(x.name)}${x.addNew ? ' · new' : ''}</button>`).join('') || '<span class="dim" style="font-size:12px">none</span>'}</div>
+        <h4>This is</h4><div class="choice">${Object.entries(NOTE_KINDS).map(([k, l]) => `<button role="radio" data-kind="${k}" aria-checked="${k === s.kind}">${esc(l.split(' (')[0])}</button>`).join('')}</div>
+        <div class="xgrid"><label>Where<select data-f="place"><option value="">not stated</option>${places.map(p => `<option value="${esc(p.id)}" ${p.id === s.place ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+          <label>When<input data-f="time" value="${esc(s.time)}" placeholder="not stated"></label>
+          <label>Conditions<input data-f="conditions" value="${esc(s.conditions)}" placeholder="not stated"></label>
+          <label>In short<input data-f="summary" value="${esc(s.summary)}" placeholder="optional"></label></div>
+        ${s.uncertain.length ? `<p class="dim xunc">Left open: ${s.uncertain.map(esc).join('; ')}</p>` : ''}</div>`).join('')}
+      <div class="dfoot"><button class="btn primary mine" data-confirm ${sts.some(s => s.on && s.text.trim()) ? '' : 'disabled'}>Confirm and save ${sts.filter(s => s.on).length}</button><button class="btn quiet" data-discard>Discard</button></div></div>`;
+    const st = el => sts[+el.closest('.xst').dataset.i];
+    out.querySelectorAll('[data-f]').forEach(el => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      const s = st(el); const f = el.dataset.f; s[f] = el.type === 'checkbox' ? el.checked : el.value;
+      if (f === 'on') this.update(); else out.querySelector('[data-confirm]').disabled = !sts.some(x => x.on && x.text.trim());
+    }));
+    out.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { st(b).kind = b.dataset.kind; this.update(); });
+    out.querySelectorAll('[data-subj]').forEach(b => b.onclick = () => { const x = st(b).subjects[+b.dataset.subj]; x.on = !x.on; this.update(); });
+    out.querySelectorAll('[data-newp]').forEach(b => b.onclick = () => { const x = st(b).subjects[+b.dataset.newp]; x.addNew = !x.addNew; this.update(); });
+    out.querySelector('[data-discard]').onclick = () => { this.preview = null; this.forced = null; this.update(); };
+    out.querySelector('[data-confirm]').onclick = () => this.confirmPreview();
+    A_.highlight([...new Set(sts.filter(s => s.on).flatMap(s => s.subjects.filter(x => x.on && x.id).map(x => x.id)))]);
+  }
+  /** One event (a batch when there are several statements or new plants): Undo removes all of it. */
+  confirmPreview() {
+    const A_ = this.app; const kb = A_.kb; const { res, sts } = this.preview; const evs = []; const newIds = new Map();
+    const at = new Date().toISOString();
+    for (const s of sts.filter(s => s.on && s.text.trim())) {
+      const ids = [];
+      for (const x of s.subjects) {
+        if (x.id && x.on) ids.push(x.id);
+        else if (!x.id && x.addNew) {
+          if (!newIds.has(x.name)) { const p = planAddPlant(kb, x.name); if (p.status === 'new') { evs.push(p.event); newIds.set(x.name, p.event.entity.id); } else if (p.status === 'exists') newIds.set(x.name, p.entity.id); }
+          if (newIds.get(x.name)) ids.push(newIds.get(x.name));
+        }
+      }
+      const ev = makeNote(kb, { text: s.text.trim(), subjectIds: [...new Set(ids)], kind: s.kind, place: s.place || null });
+      const r = ev.record;
+      if (s.time.trim()) r.context.time = [s.time.trim()];
+      r.context.conditions = s.conditions.split(/[;\n]/).map(c => c.trim()).filter(Boolean);
+      const edited = s.text !== s.orig.text || s.kind !== s.orig.kind || (s.place || '') !== (s.orig.place_id || '') || s.time !== (s.orig.time || '') || s.summary !== (s.orig.value || '');
+      r.extraction = { method: 'claude', model: res.model || null, at, input: res.input, proposed: s.orig, summary: s.summary.trim() || null, topic: s.topic, confirmedBy: 'designer', edited };
+      r.sourceRefs[0].locator = 'my words, structured with Claude and confirmed ' + at.slice(0, 16).replace('T', ' ');
+      evs.push(ev);
+    }
+    if (!evs.length) return;
+    const nRec = evs.filter(e => e.type === 'add_record').length;
+    const ev = evs.length === 1 ? evs[0] : { type: 'batch', label: `${nRec} statement${nRec > 1 ? 's' : ''} from your words (structured with Claude)`, events: evs };
+    const done = A_.commit(ev, nRec > 1 ? `Saved ${nRec} statements` : 'Saved to your knowledge');
+    if (done) { const first = evs.find(e => e.type === 'add_record'); this.close(); A_.select({ kind: 'record', id: first.record.id }); }
   }
 
   // ---- lists and tables ----

@@ -466,3 +466,60 @@ svg.layers .lm.mine .hitbox { stroke: var(--mine); }
   .chead .scopeline { display: none; }
 }
 .railbtn { display: none; }
+
+/* ---------- Part B: one composer (Add / Ask) in the right column ---------- */
+.addp .ahead { align-items: center; }
+.atabs { display: flex; gap: 18px; }
+.atabs [role=tab] { font: 500 20px/1.1 var(--f-display); color: var(--ink-3); padding: 2px 0 4px; border-bottom: 1.5px solid transparent; }
+.atabs [role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+.atabs [role=tab]:hover { color: var(--ink-2); }
+.adline { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-top: 6px; font-size: var(--t-s); }
+.ask .askctx { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 2px; }
+.ask .askctx .chip.mono { font-size: 10.5px; color: var(--ink-3); }
+.ask .askctx .selc button { margin-left: 4px; color: var(--ink-3); }
+.ask .askctx select { border: 0; border-bottom: 1px solid var(--rule-2); padding: 3px 0; font-size: var(--t-s); color: var(--ink-2); background: transparent; }
+.ask .dfoot { gap: 12px; }
+.conn { font-size: var(--t-s); color: var(--ink-2); border-top: 1px solid var(--rule); margin-top: 12px; padding-top: 10px; }
+.conn p { margin: 0 0 4px; }
+.conn.off b { font-weight: 600; color: var(--ink); }
+.conn.on b { font-weight: 600; color: var(--botanic-ink); }
+.conn code { font: 11px var(--f-mono); background: var(--wash); padding: 0 3px; }
+.conn .checks { list-style: none; margin: 4px 0 6px; padding: 0; }
+.conn .checks li { padding: 1px 0; }
+.conn .checks li.no span { color: var(--mine-ink); }
+.conn .checks li.ok span { color: var(--botanic-ink); }
+.conn details.sent summary { cursor: pointer; color: var(--ink-3); }
+.conn details.sent p { margin: 4px 0 0; }
+.askblk { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; }
+.askblk h4 { margin: 0 0 6px; font: 600 var(--t-s)/1.3 var(--f-text); color: var(--ink); }
+.askblk h4 .dim { font-weight: 400; }
+.askblk details summary { cursor: pointer; font-weight: 600; font-size: var(--t-s); }
+.askblk.answer p, .askblk.answer li { font-size: var(--t-m); line-height: 1.5; margin: 0 0 8px; }
+.askblk.answer ul { margin: 0 0 8px; padding-left: 18px; }
+.askblk.answer h5 { margin: 10px 0 4px; font: 600 var(--t-s) var(--f-text); }
+.askblk.answer .meta { font-size: var(--t-xs); color: var(--ink-3); margin-top: 8px; }
+.cite { display: inline-block; min-width: 15px; padding: 0 3px; margin: 0 1px; font: 500 10px/14px var(--f-mono); text-align: center; vertical-align: 2px; color: var(--paper); background: var(--ink-2); text-decoration: none; }
+.cite:hover, .cite:focus-visible { background: var(--ink); }
+.cite.bad { background: var(--paper); color: var(--mine-ink); border: 1px solid var(--mine); }
+.eref { text-decoration: underline; text-decoration-color: var(--botanic); text-underline-offset: 2px; }
+.citem { display: grid; grid-template-columns: 22px 1fr; align-items: start; }
+.citem .cn { font: 500 10px/18px var(--f-mono); color: var(--paper); background: var(--ink-2); width: 16px; text-align: center; margin-top: 9px; }
+.citem .mk { grid-column: 2; }
+.warnt { color: var(--mine-ink); font-weight: 400; }
+.srvchk { font-size: var(--t-xs); margin: 0 0 4px; }
+.tcalls { font-size: var(--t-xs); color: var(--ink-2); padding-left: 18px; margin: 6px 0; }
+.mk.pm { display: block; margin: -2px 0 6px; }
+.backask { margin: 10px 20px 0; }
+.ihead [data-act="ask"] { position: absolute; right: 44px; top: 12px; }
+.ihead h3 { margin-right: 64px; }
+.chip.ctx { color: var(--ink-2); }
+.xnote { font-size: var(--t-xs); margin: 6px 0 0; }
+.xprev .xst { border-top: 1px solid var(--rule); padding: 10px 0 12px; }
+.xprev .xst.off > :not(.xon) { opacity: .4; }
+.xprev .xst textarea { width: 100%; min-height: 48px; font-size: var(--t-m); border: 1px solid var(--rule-2); padding: 6px 8px; resize: vertical; }
+.xprev .xon { font-size: var(--t-s); font-weight: 600; display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.xprev .xgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; font-size: var(--t-s); color: var(--ink-3); }
+.xprev .xgrid label { display: flex; flex-direction: column; gap: 2px; }
+.xprev .xgrid input, .xprev .xgrid select { border: 0; border-bottom: 1px solid var(--rule-2); padding: 3px 0; font-size: var(--t-m); color: var(--ink); background: transparent; }
+.xprev .xunc { font-size: var(--t-xs); margin: 8px 0 0; }
+@media (max-width: 1024px) { #btnAsk .lbl { display: none; } }

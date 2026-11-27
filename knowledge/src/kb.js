@@ -423,6 +423,7 @@ export class KB {
     if (r.origin === 'user') flags.push('personal knowledge (designer-provided; not externally verified)');
     if (['selection_reason', 'practitioner_note', 'preference', 'practice'].includes(r.knowledgeKind)) flags.push('experience or preference — use as a lead, not as a measured trait');
     if (r.extraction === 'not_run') flags.push('free text; no extraction was run');
+    if (r.extraction?.method === 'claude') flags.push('structured by a language model from the designer\'s words; every field confirmed by the designer');
     const pv = provenance(r, S.sources); o.provenance = pv;
     if (pv.cls === 'model-inference') flags.push('language-model inference with no external source — not evidence');
     else if (pv.extractedBy === 'language model' && !pv.humanChecked) flags.push('values read from the source by a language model; not checked by a person');

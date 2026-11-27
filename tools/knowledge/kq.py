@@ -163,6 +163,7 @@ class KB:
         if r.get("origin") == "user": flags.append("personal knowledge (designer-provided; not externally verified)")
         if r.get("knowledgeKind") in ("selection_reason", "practitioner_note", "preference", "practice"): flags.append("experience or preference — use as a lead, not as a measured trait")
         if r.get("extraction") == "not_run": flags.append("free text; no extraction was run")
+        if isinstance(r.get("extraction"), dict) and r["extraction"].get("method") == "claude": flags.append("structured by a language model from the designer's words; every field confirmed by the designer")
         pv = provenance(r, self.sources)
         if pv["cls"] == "model-inference": flags.append("language-model inference with no external source — not evidence")
         elif pv["extractedBy"] == "language model" and not pv["humanChecked"]: flags.append("values read from the source by a language model; not checked by a person")

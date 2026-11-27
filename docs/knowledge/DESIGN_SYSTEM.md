@@ -93,3 +93,31 @@ The distill rules in §8 are **not** hard rules for scientific visualisation. Re
 - **Counts say what they count**: taxa, knowledge records, respondents, statements, observations (as the source reports), trees — never mixed.
 
 Graph conventions added: **expand in place** (a dotted outer ring marks an expanded plant; satellites = an object's recipes, research, survey, places and notes; nodes already placed never move; each picture keeps its own frame and scales with the canvas); **ghost links** (dashed, ink-4) = in the Preset but replaced or left out in your knowledge. **Functional layers diagram** for recipes: one band per drawing role in the plan legend's order, a ground line before bulbs, one symbol per member; schematic — spacing and band height carry no height, density, function or position. **Keyboard**: every data mark (node, cell, bar, dot, member, band) is focusable; Enter selects, Shift+Enter expands in place. **Narrow screens**: ≤1280 px tighter; ≤1024 px collections behind a menu button; ≤760 px the inspector takes the screen.
+
+## 10 · Ask and Claude (Part B)
+
+- **One composer in the inspector column.**
+  - Two display-type tabs: **Add knowledge · Ask**. The inactive tab is ink-3, the active one ink with a 1.5 px underline.
+  - One text box. Switching tabs keeps the words.
+  - It opens on demand from the top-bar Ask (an outlined `btn box`, beside the primary Add), from the inspector's speech-bubble icon (beside close), or from the tab. It is never a fourth panel.
+- **Context chips** are neutral (no ◆ — they are not "mine"): layer, revision (mono, ink-3), selection with ×, project place as an underlined select.
+- **Connection block** under the actions, after a hairline rule.
+  - Not connected: the model name, then `✕` per missing gate (mine-ink).
+  - Connected: botanic-ink.
+  - "What is sent to Anthropic" is folded.
+- **Answer blocks**, separated by hairlines, always in this order:
+  1. *Answer*: model name in the heading.
+  2. *Cited*: count, with warnings in mine-ink.
+  3. *Retrieved by Claude's tools*: folded.
+  4. *Retrieved here*: keyword index, no model.
+- **Citations.**
+  - Record citations are small ink-2 squares with a white mono number. An id the knowledge does not hold is shown as a hollow mine-outlined "?", never a link.
+  - Entity references are underlined in botanic.
+  - Following one hands the column to the inspector, which shows "← Back to your question" until the composer returns.
+- **Extraction preview.** One block per statement:
+  - a checkbox to include it, and the verbatim text in an editable box;
+  - plants as chips (linked ◆ / unlinked struck / "+ name" for a new provisional plant);
+  - kind as radio buttons;
+  - Where / When / Conditions / In short as underlined fields;
+  - "Left open" in ink-3;
+  - the actions *Confirm and save N* (primary mine) and *Discard*.

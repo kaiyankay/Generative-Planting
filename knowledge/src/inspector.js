@@ -25,7 +25,8 @@ export class Inspector {
     } catch (e) { console.error(e); out = { kind: 'Error', title: esc(e.message), body: '' }; }
     if (!out) out = { kind: '', title: 'Not in the Preset', body: `<p class="note mine">This is your knowledge. <button class="btn small mine" data-act="layer">Show Combined</button></p>` };
     this.el.hidden = false;
-    this.el.innerHTML = `<div class="ihead"><h3>${out.title}</h3><button class="iconbtn x" data-act="close" aria-label="Close inspector">${icon('close', 16)}</button></div><div class="ibody">${out.body}</div>`;
+    const back = A_.add.suspended ? `<button class="btn small quiet backask" data-act="resume">${icon('back', 14)} Back to your question</button>` : '';
+    this.el.innerHTML = `${back}<div class="ihead"><h3>${out.title}</h3><button class="iconbtn" data-act="ask" title="Ask about this" aria-label="Ask about this">${icon('ask', 16)}</button><button class="iconbtn x" data-act="close" aria-label="Close inspector">${icon('close', 16)}</button></div><div class="ibody">${out.body}</div>`;
     this.bind();
   }
 
@@ -43,7 +44,9 @@ export class Inspector {
 
   act(a, d, el) {
     const A_ = this.app; const kb = A_.kb;
-    if (a === 'close') return A_.select(null);
+    if (a === 'close') { if (A_.add.suspended) A_.add.close(); return A_.select(null); }
+    if (a === 'ask') return A_.openAsk({ sel: A_.sel });
+    if (a === 'resume') return A_.add.resume();
     if (a === 'layer') return A_.setLayer('combined');
     if (a === 'add') return A_.openAdd({ subjects: d.id ? [d.id] : [] });
     if (a === 'explore') return A_.explore(d.id);
