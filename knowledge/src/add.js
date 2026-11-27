@@ -1,138 +1,159 @@
-// "+ Add knowledge": one entry, four inputs. Every path shows what will change before it saves.
-import { esc, trim } from './ui.js';
+// Add knowledge — one entry. The designer first says what they know (a name, a sentence, a list, a table, a file); the dialog
+// then shows, deterministically, what it can link and asks only for what that kind of input needs. No AI is connected:
+// text is kept word for word, linked only to what the designer confirms; unknown stays unknown.
+import { esc, sci, trim, icon, kindLabel } from './ui.js';
+import * as A from './analysis.js';
 import { planAddPlant, detectSubjects, makeNote, NOTE_KINDS, parseCSV, parseJSONTable, guessNameColumn, planTableImport, planFile } from './ingest.js';
 
-export class AddDialog {
-  constructor(dlg, app) { this.d = dlg; this.app = app; this.tab = 'plant'; this.ctx = {}; }
+const normWord = s => String(s || '').toLowerCase();
+const KIND_CUES = [[/\b(prefer|favourite|favorite|like to use|love)\b|偏好|喜欢/i, 'preference'], [/\b(i saw|observed|noticed|measured|counted|in my garden)\b|观察|看到/i, 'observation'], [/\b(project|client|brief|site requirement)\b|项目/i, 'project_requirement'], [/\b(i use|we use|works|in my experience|always|never|tends to)\b|经验|使用/i, 'practice']];
 
-  open(tab = 'plant', ctx = {}) {
-    this.tab = tab; this.ctx = ctx; this.table = null; this.extraSubjects = new Set(ctx.subjects || []); this.offSubjects = new Set();
-    this.render();
+export class AddDialog {
+  constructor(dlg, app) { this.d = dlg; this.app = app; }
+
+  open(ctx = {}) {
+    this.ctx = ctx; this.mode = null; this.forced = null; this.file = null; this.table = null;
+    this.subjects = new Set(ctx.subjects || []); this.off = new Set(); this.kind = null; this.place = undefined; this.cite = null;
+    this.d.innerHTML = `<div class="dhead"><h3>Add knowledge</h3><p>Say what you know — a plant name, a sentence from your practice, a plant list, a table or a document. It is kept as you write it and linked only to what you confirm. No AI reads it in this phase.</p>
+      <button class="iconbtn x" data-x aria-label="Close">${icon('close', 16)}</button></div>
+      <div class="dbody"><div id="adAbout"></div>
+        <textarea class="addbox" id="adText" placeholder="Acer griseum&#10;— or —&#10;In Vancouver gardens Yarrow needs no summer water once established (my projects, 2021–25).&#10;— or paste a plant list or a CSV table">${esc(ctx.text || '')}</textarea>
+        <div style="display:flex;gap:18px;align-items:baseline;margin-top:8px;font-size:12px"><label class="btn small quiet" style="cursor:pointer">${icon('file', 14)} Add a file — CSV, JSON, PDF, image…<input type="file" id="adFile" hidden></label><span class="dim" id="adAs"></span></div>
+        <div id="adOut"></div></div>`;
+    this.d.querySelector('[data-x]').onclick = () => this.close();
+    this.ta = this.d.querySelector('#adText');
+    this.ta.oninput = () => { this.file = null; this.table = null; this.forced = null; this.update(); };
+    this.d.querySelector('#adFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; this.file = f;
+      if (/\.(csv|tsv|json)$/i.test(f.name) || /csv|json/.test(f.type)) { const txt = await f.text(); try { this.table = /\.json$/i.test(f.name) ? parseJSONTable(txt) : parseCSV(/\.tsv$/i.test(f.name) ? txt.replace(/\t/g, ',') : txt); this.table.name = f.name; this.forced = 'table'; } catch (err) { this.forced = 'document'; this.err = err.message; } }
+      else this.forced = 'document';
+      this.update(); };
     if (!this.d.open) this.d.showModal();
-    this.d.querySelector('[autofocus]')?.focus();
+    this.update(); this.ta.focus();
   }
   close() { this.d.close(); }
 
-  render() {
-    const T = { plant: 'Plant name', note: 'Note / experience', table: 'Table (CSV / JSON)', file: 'Document' };
-    this.d.innerHTML = `<div class="ihead"><span class="kind">Add knowledge</span><button class="x" aria-label="Close">×</button><h3>${esc({ plant: 'Add a plant', note: 'Add what you know', table: 'Import a table', file: 'Attach a document' }[this.tab])}</h3></div>
-      <div class="addtabs seg small" role="group">${Object.entries(T).map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === this.tab}">${l}</button>`).join('')}</div>
-      <div class="ibody" id="addBody"></div>`;
-    this.d.querySelector('.x').onclick = () => this.close();
-    this.d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { this.tab = b.dataset.t; this.render(); });
-    const body = this.d.querySelector('#addBody');
-    ({ plant: () => this.plant(body), note: () => this.note(body), table: () => this.tableTab(body), file: () => this.file(body) })[this.tab]();
+  /** What kind of input this is — by its form only (no language model). */
+  interpret(text) {
+    if (this.forced) return this.forced;
+    const t = text.trim(); if (!t) return null;
+    const lines = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    if (lines.length >= 2 && (lines[0].split(',').length >= 2 || lines[0].includes('\t'))) return 'table';
+    if (lines.length >= 3 && lines.every(l => l.length <= 60 && !/[.!?。]$/.test(l) && l.split(/\s+/).length <= 6)) return 'list';
+    if (lines.length === 1 && t.length <= 60 && !/[.!?。,;:]/.test(t) && t.split(/\s+/).length <= 5) return 'plant';
+    return 'note';
   }
 
-  plant(body) {
-    const A = this.app;
-    body.innerHTML = `<div class="form"><label>Scientific or common name<input id="apName" autofocus placeholder="e.g. Acer griseum, Yarrow, Kinnikinnick" value="${esc(this.ctx.name || '')}"></label>
-      <div id="apRes"></div><div class="iactions"><button class="btn primary" id="apGo" disabled>Add plant</button></div>
-      <div class="muted" style="font-size:12px">Names are matched against every scientific name, synonym and common name already in the base. A new name becomes a <b>provisional</b> plant with no attributes: nothing is looked up or invented. You can then add notes, tables or sources to it.</div></div>`;
-    const inp = body.querySelector('#apName'); const res = body.querySelector('#apRes'); const go = body.querySelector('#apGo');
-    const upd = () => {
-      const p = planAddPlant(A.kb, inp.value); this.plan = p; go.disabled = p.status !== 'new';
-      if (p.status === 'empty') res.innerHTML = '';
-      else if (p.status === 'exists') res.innerHTML = `<div class="okbox">Already in the knowledge base as <a href="#" data-open="${esc(p.entity.id)}"><i>${esc(p.entity.name)}</i></a> (${esc(p.entity.status)}${p.entity.origin === 'user' ? ', yours' : ''}). Nothing new will be created.</div>`;
-      else if (p.status === 'ambiguous') res.innerHTML = `<div class="warnbox">“${esc(inp.value)}” names more than one plant: ${p.matches.map(m => `<a href="#" data-open="${esc(m.id)}"><i>${esc(m.name)}</i></a>`).join(', ')}. Not guessing — open the one you mean or type the scientific name.</div>`;
-      else res.innerHTML = `<div class="okbox">Not in the base. Will add <b><i>${esc(p.event.entity.name)}</i></b> as a provisional ${esc(p.event.entity.type)} (id <span class="mono">${esc(p.event.entity.id)}</span>). All attributes stay unknown until a record supports them.</div>`;
-      res.querySelectorAll('[data-open]').forEach(a => a.onclick = ev => { ev.preventDefault(); this.close(); A.select({ kind: 'entity', id: a.dataset.open }); A.setFocus(a.dataset.open); });
-    };
-    inp.oninput = upd; upd();
-    inp.onkeydown = e => { if (e.key === 'Enter' && !go.disabled) go.click(); };
-    go.onclick = () => { if (this.plan?.status !== 'new') return; const e = A.commit(this.plan.event, `Added ${this.plan.event.entity.name}`); if (e) { this.close(); A.setFocus(this.plan.event.entity.id); A.select({ kind: 'entity', id: this.plan.event.entity.id }); } };
+  update() {
+    const kb = this.app.kb; const text = this.ta.value; const mode = this.interpret(text); this.mode = mode;
+    const about = [...this.subjects].filter(id => kb.state.entities.has(id));
+    this.d.querySelector('#adAbout').innerHTML = about.length && mode !== 'plant' ? `<div class="chips" style="margin-bottom:8px"><span class="dim" style="font-size:12px">About</span>${about.map(id => `<span class="chip on">${A.isPlant(kb.state.entities.get(id)) ? sci(kb.label(id)) : esc(kb.label(id))}</span>`).join('')}</div>` : '';
+    const as = { plant: 'Read as: a plant name', note: 'Read as: knowledge in your words', list: 'Read as: a list of plant names', table: 'Read as: a table', document: 'Read as: a document' }[mode] || '';
+    const alt = mode && mode !== 'document' ? ['plant', 'note', 'list'].filter(m => m !== mode && (m !== 'list' || text.includes('\n'))).map(m => `<button class="btn small quiet" data-as="${m}" style="height:auto">${{ plant: 'plant name', note: 'note', list: 'list' }[m]}</button>`).join(' · ') : '';
+    this.d.querySelector('#adAs').innerHTML = as ? `${as}${alt ? ' — or treat as ' + alt : ''}` : '';
+    this.d.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { this.forced = b.dataset.as; this.update(); });
+    const out = this.d.querySelector('#adOut');
+    if (!mode) { out.innerHTML = ''; return; }
+    ({ plant: () => this.plant(out, text), note: () => this.note(out, text), list: () => this.list(out, text), table: () => this.tableView(out), document: () => this.document(out) })[mode]();
   }
 
-  note(body) {
-    const A = this.app; const kb = A.kb;
+  // ---- a plant name ----
+  plant(out, text) {
+    const A_ = this.app; const p = planAddPlant(A_.kb, text);
+    let h = `<div class="understood"><h4>Understood</h4>`;
+    if (p.status === 'exists') { const e = p.entity; const f = A.plantFacts(A_.kb, e.id);
+      h += `<p style="margin:0 0 8px">Already in the knowledge: <b>${e.commonName ? esc(e.commonName) + ' · ' : ''}${sci(e.name)}</b> <span class="dim">(${esc(kindLabel(e))}, ${f ? f.active : 0} records)</span>. Nothing new will be created — and adding knowledge about it never changes the plant count.</p>
+        <div class="dfoot"><button class="btn primary mine" data-go="note" data-id="${esc(e.id)}">Write what you know about it</button><button class="btn" data-open="${esc(e.id)}">Open it</button></div>`; }
+    else if (p.status === 'ambiguous') h += `<p style="margin:0 0 8px">“${esc(text)}” names more than one: ${p.matches.map(m => `<button class="btn small" data-open="${esc(m.id)}">${sci(m.name)} <span class="dim">${esc(kindLabel(m))}</span></button>`).join(' ')}. Not guessing — open the one you mean, or type the scientific name.</p>`;
+    else if (p.status === 'new') h += `<p style="margin:0 0 8px">Not in the knowledge yet. Will add <b>${sci(p.event.entity.name)}</b> as a <span class="mk mk-prov">provisional</span> ${esc(p.event.entity.type)} of yours. Nothing is looked up: height, light, water, flowering and everything else stay unknown until you or a source add a record.</p>
+      <div class="dfoot"><button class="btn primary mine" data-addplant>Add plant</button><span class="dim">Then you can write what you know about it.</span></div>`;
+    out.innerHTML = h + '</div>';
+    out.querySelector('[data-addplant]')?.addEventListener('click', () => { const e = A_.commit(p.event, `Added ${p.event.entity.name}`); if (!e) return; A_.goTo(p.event.entity.id); this.subjects = new Set([p.event.entity.id]); this.ta.value = ''; this.forced = 'note'; this.update(); this.ta.placeholder = `What do you know about ${p.event.entity.name}? (optional — close if nothing yet)`; this.ta.focus(); });
+    out.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { this.close(); A_.goTo(b.dataset.open); });
+    out.querySelector('[data-go]')?.addEventListener('click', ev => { this.subjects = new Set([ev.currentTarget.dataset.id]); this.ta.value = ''; this.forced = 'note'; this.update(); this.ta.focus(); });
+  }
+
+  // ---- knowledge in the designer's words ----
+  note(out, text) {
+    const A_ = this.app; const kb = A_.kb;
+    const det = detectSubjects(kb, text);
+    const ids = [...new Set([...this.subjects, ...det.subjects.map(x => x.entity.id)])];
+    // candidate new plant names: Latin-looking binomials only (capitalised genus + lowercase epithet that is not an English word), never a known name
+    const STOP = new Set(['for', 'and', 'the', 'with', 'into', 'from', 'that', 'this', 'when', 'once', 'needs', 'need', 'grows', 'does', 'did', 'was', 'were', 'are', 'has', 'have', 'had', 'can', 'will', 'self', 'seeds', 'plantings', 'planting', 'beds', 'gardens', 'garden', 'is', 'in', 'on', 'at', 'as', 'but', 'not', 'very', 'well', 'also', 'here', 'there', 'they', 'them', 'its', 'our', 'my', 'your', 'works', 'looks', 'likes', 'prefers']);
+    const known = new Set(det.subjects.map(x => normWord(x.matched)));
+    const unknown = [...new Set((text.match(/\b[A-Z][a-z]{2,} [a-z]{3,}(?: ['‘][^'’]+['’])?/g) || []).filter(n => { const [g, ep] = n.split(' '); return !STOP.has(ep) && /(us|um|a|ae|is|ii|i|ia|ens|ans|ata|ensis|oides|ifolia|iflora|osa|ana|ina)$/.test(ep) && kb.resolveName(g).status === 'none' && ![...known].some(k => k.includes(g.toLowerCase())) && kb.resolveName(n).status === 'none'; }))];
+    const cue = KIND_CUES.find(([re]) => re.test(text)); const kind = this.kind || cue?.[1] || 'note';
     const places = [...kb.state.entities.values()].filter(e => e.facet === 'place');
-    body.innerHTML = `<div class="form">
-      <label>What do you know? (saved word for word)<textarea id="anText" autofocus placeholder="e.g. I use Yarrow in Vancouver projects; I prefer it for low-irrigation plantings.">${esc(this.ctx.text || '')}</textarea></label>
-      <div><div class="muted" style="font-size:11.5px;margin-bottom:3px">About <span class="faint">— names found in your text are suggested; click to include or leave out</span></div><div id="anSubj"></div>
-        <div class="search" style="margin-top:6px;max-width:320px"><input id="anAdd" placeholder="Add a subject…" style="padding-left:10px"><div class="suggest" id="anSug" hidden></div></div></div>
-      <label>Kind<select id="anKind">${Object.entries(NOTE_KINDS).map(([k, l]) => `<option value="${k}" ${k === (this.ctx.kind || 'practice') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label>Applies to<select id="anScope"><option value="personal">my practice in general (personal layer)</option><option value="project">one project only</option></select></label>
-      <label id="anProjL" hidden>Project name<input id="anProj" placeholder="e.g. False Creek courtyard"></label>
-      <label>Place (optional)<select id="anPlace"><option value="">not stated</option>${places.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-      <div class="warnbox">No AI extraction is connected in this phase. Your text is stored verbatim and linked only to the subjects you confirm above; it is marked “not extracted”, and no plant trait is derived from it.</div>
-      <div class="iactions"><button class="btn primary" id="anGo">Save to my knowledge</button></div></div>`;
-    const ta = body.querySelector('#anText'); const sj = body.querySelector('#anSubj');
-    const drawSubj = () => {
-      const det = detectSubjects(kb, ta.value);
-      this.detected = det.subjects.map(x => x.entity.id);
-      const all = [...new Set([...this.detected, ...this.extraSubjects])];
-      sj.innerHTML = (all.length ? all.map(id => `<button class="chip ${this.offSubjects.has(id) ? '' : 'mine'}" data-s="${esc(id)}" style="border:0;cursor:pointer" title="${this.offSubjects.has(id) ? 'left out — click to include' : 'included — click to leave out'}">${this.offSubjects.has(id) ? '○' : '●'} ${esc(kb.label(id))}</button>`).join('') : '<span class="faint">no subject yet — the note can stand alone</span>')
-        + (det.ambiguous.length ? `<div class="faint" style="font-size:11.5px">Not linked (ambiguous): ${det.ambiguous.map(a => esc(a.name)).join(', ')}</div>` : '');
-      sj.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; this.offSubjects.has(id) ? this.offSubjects.delete(id) : this.offSubjects.add(id); drawSubj(); });
-    };
-    ta.oninput = drawSubj; drawSubj();
-    const add = body.querySelector('#anAdd'); const sug = body.querySelector('#anSug');
-    add.oninput = () => { const r = kb.searchEntities(add.value, { limit: 8, types: ['plant', 'cultivar', 'topic', 'planting_system', 'list', 'dataset'] });
-      sug.hidden = !r.length || !add.value.trim(); sug.innerHTML = r.map(x => `<button data-id="${esc(x.id)}"><i>${esc(x.name)}</i><span class="t">${esc(x.type)}</span></button>`).join('');
-      sug.querySelectorAll('button').forEach(b => b.onclick = () => { this.extraSubjects.add(b.dataset.id); this.offSubjects.delete(b.dataset.id); add.value = ''; sug.hidden = true; drawSubj(); }); };
-    const sc = body.querySelector('#anScope'); sc.onchange = () => { body.querySelector('#anProjL').hidden = sc.value !== 'project'; };
-    body.querySelector('#anGo').onclick = () => {
-      const subjects = [...new Set([...this.detected, ...this.extraSubjects])].filter(id => !this.offSubjects.has(id));
-      let ev;
-      try { ev = makeNote(kb, { text: ta.value, subjectIds: subjects, kind: body.querySelector('#anKind').value, scope: sc.value, project: body.querySelector('#anProj')?.value, place: body.querySelector('#anPlace').value || null, revisesId: this.ctx.about }); }
-      catch (e) { this.app.toast(e.message); return; }
-      const e = A.commit(ev, 'Saved to your knowledge'); if (e) { this.close(); A.select({ kind: 'record', id: ev.record.id }); }
+    const placeHit = places.find(p => [p.name, ...(p.aliases || [])].some(a => a.length > 3 && new RegExp('\\b' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(text)));
+    const place = this.place !== undefined ? this.place : placeHit?.id || null;
+    let h = `<div class="understood"><h4>About</h4><div class="chips">${ids.map(id => `<button class="chip ${this.off.has(id) ? 'off' : 'on'}" data-s="${esc(id)}" title="${this.off.has(id) ? 'not linked — click to link' : 'linked — click to unlink'}">${A.isPlant(kb.state.entities.get(id)) ? sci(kb.label(id)) : esc(kb.label(id))}</button>`).join('') || '<span class="dim" style="font-size:12px">No plant named yet — it can stand alone as general knowledge.</span>'}
+      ${unknown.map(n => `<button class="chip" data-new="${esc(n)}" title="add as a new provisional plant and link it">+ ${sci(n)} <span class="dim">new plant</span></button>`).join('')}</div>
+      <div class="search" style="margin:8px 0 0;max-width:340px"><input id="adSubj" placeholder="Link another plant or topic…"><div class="suggest" id="adSug" hidden></div></div>
+      ${det.ambiguous.length ? `<p class="dim" style="font-size:12px;margin:6px 0 0">Not linked because the name is ambiguous: ${det.ambiguous.map(a => esc(a.name)).join(', ')}.</p>` : ''}
+      <h4>This is</h4><div class="choice">${Object.entries(NOTE_KINDS).map(([k, l]) => `<button role="radio" data-k="${k}" aria-checked="${k === kind}">${esc(l.split(' (')[0])}</button>`).join('')}</div>${cue && !this.kind ? `<p class="dim" style="font-size:11px;margin:4px 0 0">pre-selected from the word “${esc(text.match(cue[0])[0])}” in your text — change it if it is wrong</p>` : ''}
+      <h4>Where it applies</h4><select id="adPlace" style="border:0;border-bottom:1px solid var(--rule-2);padding:4px 0;min-width:240px"><option value="">not stated</option>${places.map(p => `<option value="${esc(p.id)}" ${p.id === place ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>${placeHit && this.place === undefined ? ` <span class="dim" style="font-size:11px">from “${esc(placeHit.name)}” in your text</span>` : ''}
+      <div style="margin-top:10px">${this.cite ? `<div class="form" style="grid-template-columns:1fr 1fr;display:grid;gap:10px"><label>Reference you rely on<input id="adCite" value="${esc(this.cite.text || '')}" placeholder="e.g. Rainer & West 2015, p. 112"></label><label>Link<input id="adCiteUrl" value="${esc(this.cite.url || '')}" placeholder="https://…"></label></div>` : `<button class="btn small quiet" data-cite>+ cite a reference</button>`}</div>
+      <div class="dfoot"><button class="btn primary mine" data-save>Save to my knowledge</button><span class="dim">Kept word for word, marked as yours; no trait is derived from it.</span></div></div>`;
+    out.innerHTML = h;
+    out.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; this.off.has(id) ? this.off.delete(id) : this.off.add(id); this.subjects.add(id); this.update(); });
+    out.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { this.kind = b.dataset.k; this.update(); });
+    out.querySelector('#adPlace').onchange = e => { this.place = e.target.value || null; };
+    out.querySelector('[data-cite]')?.addEventListener('click', () => { this.cite = { text: '', url: '' }; this.update(); });
+    out.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const p = planAddPlant(kb, b.dataset.new); if (p.status === 'new' && A_.commit(p.event, `Added ${p.event.entity.name}`)) { this.subjects.add(p.event.entity.id); this.update(); } });
+    const inp = out.querySelector('#adSubj'); const sug = out.querySelector('#adSug');
+    inp.oninput = () => { const r = kb.searchEntities(inp.value, { limit: 8, types: ['plant', 'cultivar', 'topic', 'planting_system', 'list'] }); sug.hidden = !inp.value.trim() || !r.length;
+      sug.innerHTML = r.map(x => `<button data-id="${esc(x.id)}">${sci(x.name)}<span class="t">${esc(x.type)}</span></button>`).join('');
+      sug.querySelectorAll('button').forEach(b => b.onclick = () => { this.subjects.add(b.dataset.id); this.off.delete(b.dataset.id); this.update(); }); };
+    out.querySelector('[data-save]').onclick = () => {
+      const subjects = ids.filter(id => !this.off.has(id));
+      const cite = this.cite ? { text: out.querySelector('#adCite')?.value.trim(), url: out.querySelector('#adCiteUrl')?.value.trim() } : null;
+      let ev; try { ev = makeNote(kb, { text, subjectIds: subjects, kind, place: out.querySelector('#adPlace').value || null }); } catch (e) { A_.toast(e.message); return; }
+      if (cite?.text || cite?.url) ev.record.cites = cite;
+      if (A_.commit(ev, 'Saved to your knowledge')) { this.close(); A_.select({ kind: 'record', id: ev.record.id }); }
     };
   }
 
-  tableTab(body) {
-    body.innerHTML = `<div class="form">
-      <label>CSV or JSON file<input type="file" id="atFile" accept=".csv,.tsv,.json,text/csv,application/json"></label>
-      <label>…or paste CSV<textarea id="atPaste" placeholder="name,notes&#10;Achillea millefolium,…"></textarea></label>
-      <div id="atCfg"></div></div>`;
-    const load = (name, text) => {
-      try { const t = /\.json$/i.test(name) || /^\s*[[{]/.test(text) ? parseJSONTable(text) : parseCSV(/\.tsv$/i.test(name) ? text.replace(/\t/g, ',') : text); this.table = { name, ...t }; this.tableCfg(body.querySelector('#atCfg')); }
-      catch (e) { body.querySelector('#atCfg').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
-    };
-    body.querySelector('#atFile').onchange = async e => { const f = e.target.files[0]; if (f) load(f.name, await f.text()); };
-    body.querySelector('#atPaste').oninput = e => { if (e.target.value.trim()) load('pasted table', e.target.value); };
+  // ---- lists and tables ----
+  list(out, text) {
+    const rows = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => [x]);
+    this.table = { name: 'pasted list', columns: ['plant name'], rows }; this.tableView(out, true);
   }
-
-  tableCfg(host) {
-    const A = this.app; const t = this.table; const nc = guessNameColumn(t.columns);
-    host.innerHTML = `<div class="okbox">${t.rows.length} rows · ${t.columns.length} columns: ${t.columns.map(esc).join(', ')}</div>
-      <label>Title<input id="atTitle" value="${esc(t.name.replace(/\.(csv|tsv|json)$/i, ''))}"></label>
-      <label>Source (who published it, where it came from)<input id="atSrc" placeholder="e.g. Rainer & West lecture, 2024 — local copy"></label>
-      <label>Source link (optional)<input id="atUrl" placeholder="https://…"></label>
-      <label>Column with plant names<select id="atName">${t.columns.map(c => `<option ${c === nc ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <label>What is it?<select id="atMode"><option value="list">A named plant list (membership only)</option><option value="observations">Observations / measurements (one row per plant)</option></select></label>
-      <label>Scope / notes<input id="atNote" placeholder="e.g. lists by site habitat; eastern US practice"></label>
-      <div id="atPrev"></div><div class="iactions"><button class="btn primary" id="atGo">Import</button></div>`;
+  tableView(out, isList = false) {
+    const A_ = this.app; const t = this.table; if (!t) { out.innerHTML = ''; return; }
+    const nc = this.nameCol && t.columns.includes(this.nameCol) ? this.nameCol : guessNameColumn(t.columns);
+    out.innerHTML = `<div class="understood"><h4>Understood: ${t.rows.length} rows${t.columns.length > 1 ? ` · ${t.columns.length} columns (${t.columns.map(esc).join(', ')})` : ''}</h4>
+      <div class="form" style="grid-template-columns:1fr 1fr;display:grid;gap:12px">
+        <label>Title of this ${isList ? 'list' : 'table'} <b style="color:var(--mine-ink)">*</b><input id="tTitle" value="${esc(this.tTitle ?? '')}" placeholder="e.g. Perennials for dry slopes (my practice)"></label>
+        <label>Where it comes from <b style="color:var(--mine-ink)">*</b><input id="tSrc" value="${esc(this.tSrc ?? '')}" placeholder="e.g. my nursery list 2025 · or a book, a lecture"></label>
+        ${t.columns.length > 1 ? `<label>Column with plant names<select id="tName">${t.columns.map(c => `<option ${c === nc ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : ''}
+        <label>It is<select id="tMode"><option value="list">a named list (membership only)</option>${t.columns.length > 1 ? `<option value="observations" ${this.tMode === 'observations' ? 'selected' : ''}>observations / measurements (values kept as typed)</option>` : ''}</select></label></div>
+      <div id="tPrev"></div>
+      <div class="dfoot"><button class="btn primary mine" id="tGo" disabled>Import</button><span class="dim" id="tHint">A title and where it comes from are needed — they stay with every row.</span></div></div>`;
     const prev = () => {
-      const plan = this.planTable(host);
-      const c = { matched: 0, new: 0, amb: 0 }; for (const p of plan.preview) { if (p.status === 'matched') c.matched++; else if (p.status?.startsWith('new')) c.new++; else if (p.status === 'ambiguous') c.amb++; }
-      host.querySelector('#atPrev').innerHTML = `<div class="muted" style="font-size:12px;margin-top:4px">${c.matched} rows match existing entities · ${c.new} become provisional plants · ${c.amb} ambiguous (kept, not linked). ${host.querySelector('#atMode').value === 'list' ? 'Each row becomes one <b>listed_in</b> record. Being on the same list is <b>not</b> recorded as co-occurrence or compatibility.' : `Numeric columns kept as typed: ${plan.numericCols.map(esc).join(', ') || 'none'}. No score is computed.`}</div>
-        <div class="prev"><table><thead><tr><th>#</th><th>${esc(host.querySelector('#atName').value)}</th><th>→</th></tr></thead><tbody>${plan.preview.slice(0, 80).map(p => `<tr><td class="faint">${p.row + 1}</td><td>${esc(p.raw)}</td><td>${p.status === 'matched' ? `<b>${esc(A.kb.label(p.entityId))}</b>` : p.status?.startsWith('new') ? `<span style="color:var(--mine)">${esc(p.status)}</span>` : `<span class="flag">${esc(p.status)}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+      this.tTitle = out.querySelector('#tTitle').value; this.tSrc = out.querySelector('#tSrc').value; this.tMode = out.querySelector('#tMode').value; this.nameCol = out.querySelector('#tName')?.value || t.columns[0];
+      const plan = planTableImport(A_.kb, { fileName: t.name, columns: t.columns, rows: t.rows, nameColumn: this.nameCol, mode: this.tMode, title: this.tTitle.trim() || t.name, sourceName: this.tSrc.trim() });
+      const c = { matched: 0, fresh: 0, un: plan.unmatched.length, dup: 0 }; for (const p of plan.preview) { if (p.status?.startsWith('matched')) c.matched++; else if (p.status?.startsWith('new (provisional')) c.fresh++; if (/same plant as row/.test(p.status || '')) c.dup++; }
+      out.querySelector('#tPrev').innerHTML = `<p style="font-size:12px;margin:12px 0 4px">${c.matched} rows link to plants already known · ${c.fresh} become new provisional plants · ${c.un ? `<b>${c.un} not linked</b> (kept in the table, not counted as knowledge)` : '0 not linked'}${c.dup ? ` · ${c.dup} name another row's plant (one membership, both rows kept)` : ''}. ${this.tMode === 'list' ? 'Being on a list is recorded as membership only — never as compatibility or co-occurrence.' : 'Numeric columns are kept as typed; no score is computed.'}</p>
+        <div class="prev"><table><thead><tr><th>#</th><th>${esc(this.nameCol)}</th><th>links to</th></tr></thead><tbody>${plan.preview.slice(0, 120).map(p => `<tr><td class="dim">${p.row + 1}</td><td>${esc(p.raw)}</td><td>${p.entityId ? `${sci(A_.kb.label(p.entityId))} <span class="dim">${esc(p.status)}</span>` : `<span class="mk mk-excl">${esc(p.status)}</span>${p.candidates?.length ? ` <span class="dim">(${p.candidates.map(id => esc(A_.kb.label(id))).join(' / ')})</span>` : ''}`}</td></tr>`).join('')}</tbody></table></div>`;
+      const ok = this.tTitle.trim() && this.tSrc.trim(); out.querySelector('#tGo').disabled = !ok; out.querySelector('#tHint').hidden = !!ok;
+      this.plan = plan;
     };
-    ['#atName', '#atMode'].forEach(s => host.querySelector(s).onchange = prev); prev();
-    host.querySelector('#atGo').onclick = () => {
-      const plan = this.planTable(host);
-      const e = A.commit(plan.events[0], `Imported ${t.rows.length} rows`);
-      if (e) { this.close(); const id = plan.listId || plan.datasetId; A.rows = 'set:' + id; A.setFocus(id); A.select({ kind: 'entity', id }); }
-    };
+    ['#tTitle', '#tSrc'].forEach(s => out.querySelector(s).oninput = prev); ['#tName', '#tMode'].forEach(s => { const el = out.querySelector(s); if (el) el.onchange = prev; });
+    prev();
+    out.querySelector('#tGo').onclick = () => { const plan = this.plan; if (A_.commit(plan.events[0], `Imported ${this.tTitle.trim()}`)) { this.close(); const id = plan.listId || plan.datasetId; A_.select({ kind: 'entity', id }); } };
   }
 
-  planTable(host) {
-    const t = this.table;
-    return planTableImport(this.app.kb, { fileName: t.name, columns: t.columns, rows: t.rows, nameColumn: host.querySelector('#atName').value, mode: host.querySelector('#atMode').value,
-      title: host.querySelector('#atTitle').value.trim() || t.name, sourceName: host.querySelector('#atSrc').value.trim(), sourceUrl: host.querySelector('#atUrl').value.trim(), note: host.querySelector('#atNote').value.trim() });
-  }
-
-  file(body) {
-    body.innerHTML = `<div class="form"><label>Document (PDF, image, Word…)<input type="file" id="afFile" autofocus></label>
-      <label>What is it / why it matters<input id="afNote" placeholder="e.g. Metro Vancouver drinking water conservation plan, 2021"></label>
-      <div class="warnbox">The file is stored in this browser only (and in exports). No parser or AI service is connected here, so its contents are <b>not</b> extracted; only its name and your note become searchable.</div>
-      <div class="iactions"><button class="btn primary" id="afGo">Attach</button></div></div>`;
-    body.querySelector('#afGo').onclick = async () => {
-      const f = body.querySelector('#afFile').files[0]; if (!f) return this.app.toast('Choose a file first');
-      const plan = planFile(this.app.kb, f, { subjectIds: this.ctx.subjects || [], note: body.querySelector('#afNote').value.trim() });
-      await this.app.store.putFile({ id: plan.fileId, name: f.name, type: f.type, size: f.size, blob: f });
-      if (this.app.commit(plan.event, 'Document attached')) this.close();
+  // ---- a document we cannot read here ----
+  document(out) {
+    const A_ = this.app; const f = this.file;
+    if (!f) { out.innerHTML = ''; return; }
+    out.innerHTML = `<div class="understood"><h4>${esc(f.name)} · ${Math.round(f.size / 1024)} KB</h4>${this.err ? `<p class="note warn">${esc(this.err)} — kept as a document instead.</p>` : ''}
+      <p style="margin:0 0 8px;font-size:12px">Stored in this browser (and in your exports). Its contents are <b>not</b> extracted: no parser or AI service is connected here. Its name and your note become searchable.</p>
+      <div class="form"><label>What it is and why it matters<input id="fNote" placeholder="e.g. Metro Vancouver drought plan 2023, section on irrigation"></label></div>
+      <div class="dfoot"><button class="btn primary mine" id="fGo">Attach</button></div></div>`;
+    out.querySelector('#fGo').onclick = async () => {
+      const plan = planFile(A_.kb, f, { subjectIds: [...this.subjects], note: out.querySelector('#fNote').value.trim() });
+      await A_.store.putFile({ id: plan.fileId, name: f.name, type: f.type, size: f.size, blob: f });
+      if (A_.commit(plan.event, 'Document attached')) this.close();
     };
   }
 }

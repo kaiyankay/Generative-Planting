@@ -1,6 +1,6 @@
 {
- "total": 65,
- "ok": 65,
+ "total": 92,
+ "ok": 92,
  "skipped": 0,
  "results": [
   {
@@ -124,9 +124,9 @@
    "detail": "6 / 4"
   },
   {
-   "name": "T05.1 preview: Achillea matched, Yarrow → same entity, Acer griseum → existing (yours), Zizia matched, Eurybia new, “irrigation” ambiguous",
+   "name": "T05.1 preview: Achillea matched, Yarrow → same entity (flagged as the same plant as row 1), Acer griseum → existing (yours), Zizia matched, Eurybia new, “irrigation” ambiguous",
    "ok": true,
-   "detail": "matched,matched,matched,matched,new (provisional),ambiguous"
+   "detail": "matched,matched · same plant as row 1,matched,matched,new (provisional),ambiguous"
   },
   {
    "name": "T05.2 entities: +1 plant (Eurybia divaricata) + 1 list; no duplicates",
@@ -139,14 +139,14 @@
    "detail": "listed_in,listed_in,listed_in,listed_in"
   },
   {
-   "name": "T05.4 raw rows kept: dataset has 6 rows as typed; each listed record points at its row",
+   "name": "T05.4 / D07 raw rows kept: dataset has 6 rows as typed; “Achillea millefolium” and “Yarrow” become ONE membership of Yarrow in the list, pointing at both rows",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "T05.5 ambiguous row kept as a record without a subject (no edge, no guess)",
+   "name": "T05.5 / D08 the ambiguous row (“irrigation”) is NOT a knowledge record: kept in the dataset’s unmatched rows only; records in effect grow by the 4 linked plants only",
    "ok": true,
-   "detail": ""
+   "detail": "4"
   },
   {
    "name": "T05.6 (private P57, local only) Yarrow is in both lists → two listed_in links to the existing achillea-millefolium, no new Yarrow entity",
@@ -214,14 +214,14 @@
    "detail": ""
   },
   {
-   "name": "T09.3 results carry place match against the project (cross-region flagged, not hidden)",
+   "name": "T09.3 results carry a place match against the project (same / within / broader / elsewhere / unknown); other regions are flagged, not hidden",
    "ok": true,
-   "detail": "different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|different — do not transfer without checking|diffe"
+   "detail": "elsewhere|broader|unknown|elsewhere|elsewhere|elsewhere|broader|elsewhere|broader|broader|elsewhere|elsewhere|broader|broader|broader"
   },
   {
    "name": "T02.7 IndexedDB round trip: reopened store rebuilds the same effective revision and counts",
    "ok": true,
-   "detail": "{\"entities\":768,\"plants\":152,\"seedSetPlusMine\":12,\"records\":1098,\"active\":1063,\"user\":15,\"userEntities\":4,\"excluded\":1,\"revised\":1,\"edges\":1777,\"events\":7,\"activeRevision\":\"base-d36a18bea643+7e:9f896dd5\"}"
+   "detail": "{\"entities\":767,\"plants\":152,\"seedSetPlusMine\":12,\"records\":1096,\"active\":1061,\"user\":13,\"userEntities\":4,\"excluded\":1,\"revised\":1,\"edges\":1779,\"events\":7,\"activeRevision\":\"base-ebbbf3db18e5+7e:9f896dd5\"}"
   },
   {
    "name": "T02.8 export → import into an empty workspace restores Acer griseum, notes and revisions",
@@ -269,75 +269,210 @@
    "detail": ""
   },
   {
-   "name": "T10.0 UI loads the Base: counts pill shows 1,050 records in effect and “base only”",
+   "name": "D01 a revision does not inherit the original context: no St. Louis text, no age:established, no conditions; place only if the designer gives one",
    "ok": true,
-   "detail": "1,050 records in effect · 150 plantsbase only"
+   "detail": "{\"text\":\"my practice\",\"place\":null,\"time\":[\"2026-11-26\"],\"conditions\":[],\"cultivar\":null,\"scope\":\"personal\"}"
   },
   {
-   "name": "T10.1 Graph: clicking a plant node opens the shared inspector on that entity",
-   "ok": true,
-   "detail": ""
-  },
-  {
-   "name": "T10.2 Graph: clicking a relation line shows its supporting records",
+   "name": "D02 a revision cites only “me”; the preset record is linked as respondsTo, never as a source of the designer’s words",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "T10.3 Matrix: clicking a cell opens the inspector with that cell’s records",
+   "name": "D03 a revision is an observation by default (or the kind the designer chooses) — never the original’s “attribute”",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "T10.4 Table: clicking a row opens the inspector on that record",
+   "name": "D05 a cell that includes your version says so (user, mine[] with what it revises) and keeps the preset status separate — never “unverified from sources” for your words",
+   "ok": true,
+   "detail": "{\"state\":\"unverified\",\"mine\":[{\"id\":\"my-rev-d01\",\"revises\":\"arctostaphylos-uva-ursi:resistances:mobot01\",\"kind\":\"observation\"}]}"
+  },
+  {
+   "name": "D10.a your Vancouver revision matches a Metro Vancouver project as “same” (02A said “different”: duplicate place node)",
+   "ok": true,
+   "detail": "same"
+  },
+  {
+   "name": "D10.b place relations follow one hierarchy: City of Vancouver within Metro Vancouver; BC broader; UK and Detroit elsewhere",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "T10.5 Revise in the inspector → table shows “your revision”; original row shown as revised (history filter)",
+   "name": "D11 Robertson spelling-only matches are leads: evidenceStatus “name-match lead”, retrieval flags the unchecked taxonomy",
    "ok": true,
-   "detail": "1,050 records in effect · 150 plantsmine +0 ~1 −0"
+   "detail": "historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence"
   },
   {
-   "name": "T10.6 Matrix updates from the same state: cell marked as yours and shows the revised value",
+   "name": "D12 one survey answer stored under two fields shows once (“2 records, one answer”); the derived duplicate joins its source note",
    "ok": true,
-   "detail": ""
+   "detail": "1,2,1,2"
   },
   {
-   "name": "T10.7 Graph updates: the revised claim’s link is drawn as your knowledge",
-   "ok": true,
-   "detail": ""
-  },
-  {
-   "name": "T10.8 Add knowledge → note appears as a record node in the graph and in the inspector",
+   "name": "D13 database source keys (rhs, eflora…) are not plant names",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "T10.9 after reload the revision and the note are still in effect (IndexedDB)",
+   "name": "D14 plant counts have an explicit scope, one per stable entity: 150 species · 100 cultivars · 3 placeholders · 32 unconfirmed survey names = 285 taxa (≠ records)",
    "ok": true,
-   "detail": "1,051 records in effect · 150 plantsmine +1 ~1 −0"
+   "detail": "{\"species\":150,\"cultivars\":100,\"placeholders\":3,\"candidates\":32,\"provisional\":0,\"total\":285,\"records\":1033}"
   },
   {
-   "name": "T10.10 undo both changes in the drawer → counts back to “base only” and the matrix cell shows the original",
+   "name": "D15 a note about an existing plant adds knowledge, not a plant: counts unchanged; the plant gains “with my knowledge”, not “added by me”",
    "ok": true,
-   "detail": "1,050 records in effect · 150 plantsbase only"
+   "detail": "[{\"species\":150,\"cultivars\":100,\"placeholders\":3,\"candidates\":32,\"provisional\":0,\"total\":285,\"records\":1033},{\"species\":150,\"cultivars\":100,\"placeholders\":3,\"candidates\":32,\"provisional\":0,\"total\":285,\"records\":1034}]"
   },
   {
-   "name": "T10.11 GPK query API is exposed read-only on the page",
+   "name": "D16 cultivar coverage keeps direct and species knowledge apart: ‘Terra Cotta’ has its own recipe roles, flowering only via Achillea millefolium",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D17 recipe analysis uses the recipe’s real members (46 in B beds, incl. ‘Terra Cotta’ and Sporobolus heterolepis); no unrelated library plant is pulled in",
+   "ok": true,
+   "detail": "46"
+  },
+  {
+   "name": "D18 library network: every drawn link is backed by active records carrying that concept; concepts on ≥8 of 10 are folded, not deleted, and unfold on request",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D19 exploratory groups are computed from the data, not fixed at three: a looser threshold merges more, a strict one leaves plants ungrouped",
+   "ok": true,
+   "detail": "1/2/0"
+  },
+  {
+   "name": "D20 knowledge without shared links stays discoverable: your new plant is listed as “not linked” in the network, and its note is its neighbour in Connections",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D21 cross-collection connections of Yarrow are all grounded in records (identity links excepted) and reach recipes (via ‘Terra Cotta’), research, designers, local data and places",
+   "ok": true,
+   "detail": "Local data | Designers (survey) | Attributes · other | Sources | Attributes · Light | Attributes · Water & soil | Attributes · Tolerance | Attributes · Use & season | Attributes · Ecology | Research | Identity | Planting recipes | Where it was recorded"
+  },
+  {
+   "name": "D22 connections can start from research or a recipe and lead back to plants",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D23 shared attributes and list membership are never turned into compatibility or community links",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U01 default workspace: Plant Library network of the 10 full profiles with illustrations; Combined layer; rail counts 285 taxa (150 species · 100 cultivars)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U02 selecting a plant opens the inspector, which narrows the canvas instead of covering it",
+   "ok": true,
+   "detail": "1208 → 836; canvas.right 1068 insp.left 1068"
+  },
+  {
+   "name": "U03 one selection across views: Compare row and Profiles plate are highlighted for the same plant the inspector shows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U04 Explore connections from the inspector: Yarrow’s graph reaches the B beds recipe, Robertson 1929, the designer survey and Metro Vancouver",
+   "ok": true,
+   "detail": "taxon:achillea-millefolium-terra-cotta,system:mix.B-matrix,src:survey,polystichum-munitum,ds:robertson-1929,src:eflora,src:inat,src:iscbc,place:st_louis,place:uk,place:north_america,place:vancouver,place:bc,place:illinois,src:mobot,src:rhs,src:usda_plants,ecology:pollinator,agg:Attributes · Light,agg:Attributes · other"
+  },
+  {
+   "name": "U05 walking the graph: double-click Robertson 1929 → it becomes the centre, its plants include Yarrow, the trail leads back",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U06 Add knowledge reads a short name as a plant name and states that nothing will be invented",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U07 adding a new plant: 150 → 151 species; it is marked provisional and yours; the dialog then asks what you know about it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U08 a sentence is read as knowledge in your words: Yarrow linked, “prefer” pre-selects Preference, Vancouver pre-selects the place — all visible and changeable",
+   "ok": true,
+   "detail": "preference place:vancouver"
+  },
+  {
+   "name": "U09 the note does not add a plant (still 151 species) and appears at once in the inspector and in Compare (Mine)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U10 Edit my version: the inspector shows Preset (struck through) against my version; it does not carry St. Louis or MOBOT",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U11 retrieval reads the same state: my version is returned, the replaced MOBOT record is not",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U12 Preset / My knowledge / Combined use one view: My knowledge fades the rest and keeps my plants; Preset shows no personal marks and the original record in effect",
+   "ok": true,
+   "detail": "faded 8 mine arctostaphylos-uva-ursi,achillea-millefolium,my:acer-griseum presetMine 0"
+  },
+  {
+   "name": "U13 Leave out → gone from retrieval, shown as “left out”; Restore → back in effect",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U14 a pasted list is read as a list; import waits for a title and a source; Yarrow twice = one membership; “irrigation” is not linked and not counted",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "U15 Personal knowledge lists the added plant, the note, my version against the original, the exclusion+restore and the list with its unlinked row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U16 Planting recipes: B beds composition draws its 46 real members by plan role, with a ground line before the bulbs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U17 technical detail is folded: record ids, licences and original fields live under “Details”, closed by default",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "U18 after reload every change is still in effect (IndexedDB): 152 species (Acer griseum + Eurybia divaricata from the list), my version, the list",
+   "ok": true,
+   "detail": "events 6/6 rail Plant Library287152 species · 100 cultivars · 3 placeholders · 32 unconfirmed survey names"
+  },
+  {
+   "name": "U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "U20 the LLM query interface on the page is read-only and frozen",
    "ok": true,
    "detail": ""
   }
  ],
- "url": "http://127.0.0.1:60867/Generative-Planting/knowledge/tests.html",
+ "url": "http://127.0.0.1:8781/knowledge/tests.html",
  "runner": "headless Chrome via DevTools protocol (tools/knowledge/cdp.py)",
- "wallSeconds": 9.0,
+ "wallSeconds": 14.0,
  "pythonParity": {
   "ok": true,
   "checked": {
    "queries": 9,
    "baseQueries": 9,
-   "activeIds": 1064
+   "activeIds": 1062
   },
   "problems": []
  }

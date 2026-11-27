@@ -1,4 +1,21 @@
-# QA report — Phase 02A Dynamic Knowledge Canvas
+# QA report — Phase 02A.1 Knowledge Workspace (and Phase 02A)
+
+## Phase 02A.1 run (2026-11-26, same branch)
+
+| Suite | Command | Result | Log |
+|---|---|---|---|
+| Migration / data / privacy / mapping + 02A.1 seed regressions (one Metro Vancouver place, place hierarchy, Robertson leads, no inferred spatial values) | `python3 -I tools/knowledge/test_seed.py` | **31/31** | `docs/qa/knowledge_seed_tests.json` |
+| Browser: core T01–T12 (updated), regressions D01–D23 (every 02A.1 data issue), interface U01–U20 (real clicks in the new workspace, own test databases) | `python3 -I tools/knowledge/run_knowledge_tests.py` | **92/92**, 0 skipped on this machine | `docs/qa/knowledge_browser_tests.json` |
+| Python retrieval CLI vs browser | (same run) `kq.py parity` | **identical**: revision, 1,062 active ids, ids + scores of 9 queries after edits and 9 Preset queries | `docs/qa/knowledge_parity.json` |
+| Spatial model (unchanged: no file outside the knowledge paths differs from 5a7062d) | `python3 -I tools/test_model.py` | **23/23** | — |
+| Spatial viewer | `tests.html` driven by `tools/knowledge/cdp.py` (the repository runner `tools/run_browser_tests.py` uses `--dump-dom`, which timed out twice in this environment) | **42/42** | — |
+| Interaction screenshots (one real session) | `python3 -I tools/knowledge/screenshots.py` | 26 states | `docs/screenshots/knowledge-02a1/index.json` |
+
+Data issue → fix → test mapping: `docs/knowledge/02a1/DATA_INTEGRITY.md`.
+
+---
+
+## Phase 02A run (kept for reference)
 
 Run 2026-11-26 on branch `feature/dynamic-knowledge-canvas` (worktree `ARCH540/Generative-Planting-knowledge`). All results come from the commands below; logs in `docs/qa/`.
 

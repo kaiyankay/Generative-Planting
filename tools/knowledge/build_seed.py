@@ -191,6 +191,12 @@ def main():
         entities[e["id"]] = e
         return e
 
+    def place_parent(pid):
+        # a place added in Phase 02A joins the planting-db place hierarchy (narrower_than, as kg.json does for its own places)
+        par = entities[pid]["parent"]
+        relations.append({"id": f"geo:parent:{pid}", "predicate": "narrower_than", "from": pid, "to": par, "formation": "documented", "rule": None, "supportingRecordIds": [],
+                          "verdict": None, "basis": {"source": "geography (place added in Phase 02A)"}, "conditions": [], "origin": "preset", "layer": "Phase 02A"})
+
     # ---- sources
     for s in sources_j["sources"]:
         sources[s["id"]] = dict(s, origin="preset", layer="planting-db")
@@ -379,7 +385,17 @@ def main():
                                         "scope": "recipe"}, "concepts": [], "sourceRefs": S_REC(rc), "origin": "preset", "knowledgeKind": "attribute", "evidenceStatus": "documented",
                             "active": True, "confidence": None, "layer": "Detroit model recipe", "spatialRefs": comp["speciesIds"]})
     add_entity({"id": "place:detroit", "type": "concept", "level": "concept", "name": "Detroit, Michigan (Belle Isle)", "aliases": ["Belle Isle", "Detroit"], "status": "established",
-                "origin": "preset", "layer": "Phase 02A", "facet": "place"})
+                "origin": "preset", "layer": "Phase 02A", "facet": "place", "parent": "place:north_america"})
+    place_parent("place:detroit")
+    # plant type as listed in the spatial model's species list (not among its inferredFields); heights, spreads and colours there are inferred and are NOT used
+    ptypes = defaultdict(set)
+    for sp in model["species"]:
+        if "plantType" in (sp.get("inferredFields") or []): continue
+        m = next((r for r in species_map if r["spatialId"] == sp["id"]), None)
+        if m and m.get("entityId") and sp.get("plantType"): ptypes[m["entityId"]].add(sp["plantType"])
+    for eid, ts in ptypes.items():
+        if len(ts) == 1 and entities[eid]["layer"] == "Detroit model taxon":
+            entities[eid]["plantType"] = next(iter(ts)); entities[eid]["plantTypeBasis"] = "Detroit spatial model species list (plantType is not marked inferred there)"
 
     # ---- Robertson 1929 visitor lists (rows unchanged; per-plant observation record = count of listed visitor taxa)
     rows = list(csv.DictReader(open(os.path.join(ROOT, "sources", "knowledge", "robertson_1929_subset.tsv"), encoding="utf-8"), delimiter="\t"))
@@ -416,10 +432,13 @@ def main():
                         "context": {"text": "Carlinville, Illinois, USA; Robertson's observations (c. 1884–1916); presence lists, observer effort not standardised", "place": "place:illinois",
                                     "time": ["period:1884-1916"], "conditions": [], "cultivar": None, "scope": "source"}, "concepts": [],
                         "sourceRefs": [{"sourceId": "robertson-1929", "sourceType": "literature", "locator": f"ds:robertson-1929 rows {idx[0]}–{idx[-1]} ({len(idx)} rows)", "datasetId": "ds:robertson-1929", "rows": idx}],
-                        "origin": "preset", "knowledgeKind": "observation", "evidenceStatus": "documented", "active": True, "confidence": None, "layer": "Phase 02A",
-                        "datasetId": "ds:robertson-1929", "datasetRows": idx})
+                        "origin": "preset", "knowledgeKind": "observation", "evidenceStatus": "name-match lead", "active": True, "confidence": None, "layer": "Phase 02A",
+                        "datasetId": "ds:robertson-1929", "datasetRows": idx,
+                        "taxonMatch": {"method": "exact spelling of Robertson's 1929 plant name against current names", "checked": False,
+                                       "note": "historical names are not taxonomically reviewed (e.g. 1929 Illinois usage of Pycnanthemum flexuosum may correspond to today's P. tenuifolium); a research lead, not established evidence about the modern taxon"}})
     add_entity({"id": "place:illinois", "type": "concept", "level": "concept", "name": "Carlinville, Illinois", "aliases": ["Illinois"], "status": "established", "origin": "preset",
-                "layer": "Phase 02A", "facet": "place"})
+                "layer": "Phase 02A", "facet": "place", "parent": "place:north_america"})
+    place_parent("place:illinois")
 
     # ---- Metro Vancouver water rules (no plant subject; topic entities)
     water = json.load(open(os.path.join(ROOT, "sources", "knowledge", "metro_vancouver_water.json"), encoding="utf-8"))
@@ -429,9 +448,7 @@ def main():
     for tid, tname in topics.values():
         add_entity({"id": tid, "type": "topic", "name": tname, "aliases": ["water conservation", "watering restrictions", "irrigation"], "status": "established",
                     "origin": "preset", "layer": "Phase 02A", "note": "a topic without a plant subject; rules apply to land use, not to any species"})
-    mv = "place:metro_vancouver"
-    add_entity({"id": mv, "type": "concept", "level": "concept", "name": "Metro Vancouver region", "aliases": ["Metro Vancouver", "GVWD", "Greater Vancouver"], "status": "established",
-                "origin": "preset", "layer": "Phase 02A", "facet": "place"})
+    mv = "place:vancouver"          # planting-db's own place node, labelled "Metro Vancouver" (Phase 02A first added a duplicate; removed in 02A.1)
     for st in water["statements"]:
         verified = next(w["quote_found"] for w in flog["water"] if w["id"] == st["id"])
         records.append({"id": st["id"], "subjects": [topics[k][0] for k in st["applies_to"]], "objects": [mv], "edgePredicate": "applies_in",

@@ -2,6 +2,7 @@
 import { KB, normName } from './kb.js';
 import { Store, exportWorkspace, importWorkspace } from './store.js';
 import { planAddPlant, detectSubjects, makeNote, makeRevision, parseCSV, planTableImport } from './ingest.js';
+import * as AN from './analysis.js';
 
 const out = document.getElementById('out');
 const results = [];
@@ -95,13 +96,15 @@ async function main() {
   const entBefore = kb.state.entities.size; const edgesBefore = new Set(kb.state.edges.keys());
   const plan = planTableImport(kb, { fileName: 'list_names_mechanism.csv', columns: mech.columns, rows: mech.rows, nameColumn: 'plant name', mode: 'list', title: 'Mechanism test list', sourceName: 'test fixture (names only)', key: 'fixture-mech' });
   const st = plan.preview.map(x => x.status);
-  check('T05.1 preview: Achillea matched, Yarrow → same entity, Acer griseum → existing (yours), Zizia matched, Eurybia new, “irrigation” ambiguous', st.join() === 'matched,matched,matched,matched,new (provisional),ambiguous' && plan.preview[1].entityId === 'achillea-millefolium', st.join());
+  check('T05.1 preview: Achillea matched, Yarrow → same entity (flagged as the same plant as row 1), Acer griseum → existing (yours), Zizia matched, Eurybia new, “irrigation” ambiguous', st.join() === 'matched,matched · same plant as row 1,matched,matched,new (provisional),ambiguous' && plan.preview[1].entityId === 'achillea-millefolium', st.join());
+  const act5 = kb.counts().active;
   kb.apply(fixed(plan.events[0]));
   check('T05.2 entities: +1 plant (Eurybia divaricata) + 1 list; no duplicates', kb.state.entities.size === entBefore + 2 && kb.resolveName('Eurybia divaricata').matches[0]?.status === 'provisional');
   const newEdges = [...kb.state.edges.keys()].filter(k => !edgesBefore.has(k)).map(k => kb.state.edges.get(k));
   check('T05.3 only listed_in links are created (no co-occurs / companion / compatibility links)', newEdges.length && newEdges.every(e => e.predicate === 'listed_in'), newEdges.map(e => e.predicate).join());
-  check('T05.4 raw rows kept: dataset has 6 rows as typed; each listed record points at its row', kb.getDataset('my-ds:fixture-mech').rows.length === 6 && kb.state.records.get('my-rec:fixture-mech:1').raw['plant name'] === 'Yarrow');
-  check('T05.5 ambiguous row kept as a record without a subject (no edge, no guess)', kb.state.records.get('my-rec:fixture-mech:5').subjects.length === 0 && kb.state.records.get('my-rec:fixture-mech:5').unresolvedName === 'irrigation');
+  const yrec = kb.state.records.get('my-rec:fixture-mech:0');
+  check('T05.4 / D07 raw rows kept: dataset has 6 rows as typed; “Achillea millefolium” and “Yarrow” become ONE membership of Yarrow in the list, pointing at both rows', kb.getDataset('my-ds:fixture-mech').rows.length === 6 && yrec.subjects[0] === 'achillea-millefolium' && yrec.datasetRows.join() === '0,1' && yrec.raw.rows[1]['plant name'] === 'Yarrow' && !kb.state.records.has('my-rec:fixture-mech:1') && [...kb.state.records.values()].filter(r => r.predicate === 'listed_in' && r.subjects.includes('achillea-millefolium') && r.objects.includes('my-list:fixture-mech')).length === 1);
+  check('T05.5 / D08 the ambiguous row (“irrigation”) is NOT a knowledge record: kept in the dataset’s unmatched rows only; records in effect grow by the 4 linked plants only', !kb.state.records.has('my-rec:fixture-mech:5') && kb.getDataset('my-ds:fixture-mech').unmatched.some(u => u.raw === 'irrigation' && u.row === 5) && kb.counts().active === act5 + 4, kb.counts().active - act5);
   // private P57 lists (local only)
   const p57 = await fetch('../private-inputs/p57_perennials_to_overseed_into_planted_mixes.csv').then(r => r.ok ? r.text() : null).catch(() => null);
   const p57b = await fetch('../private-inputs/p57_forbs_to_seed_into_cool_season_grasses.csv').then(r => r.ok ? r.text() : null).catch(() => null);
@@ -127,7 +130,7 @@ async function main() {
 
   // ---------------- T07 water + unfamiliar knowledge ----------------
   const q7 = kb.searchKnowledge({ query: 'lawn watering restrictions Metro Vancouver', limit: 10, record: false });
-  check('T07.1 Metro Vancouver water rules retrievable; subjects are topics, not plants; place kept', q7.results.filter(r => r.recordId.startsWith('mvw:')).length >= 4 && q7.results.filter(r => r.recordId.startsWith('mvw:')).every(r => r.subjects.every(s => s.id.startsWith('topic:')) && r.context.place === 'place:metro_vancouver'));
+  check('T07.1 Metro Vancouver water rules retrievable; subjects are topics, not plants; place kept', q7.results.filter(r => r.recordId.startsWith('mvw:')).length >= 4 && q7.results.filter(r => r.recordId.startsWith('mvw:')).every(r => r.subjects.every(s => s.id.startsWith('topic:')) && r.context.place === 'place:vancouver'));
   check('T07.2 no litres-saved claim: water records carry rules/periods only', [...kb.state.records.values()].filter(r => r.id.startsWith('mvw:')).every(r => !/saves?\s+\d|litres? saved/i.test(r.statement)));
   const micro = makeNote(kb, { text: 'Compost tea did not change mycorrhizal colonisation in our clay-soil trial beds (2025, two seasons); keep budget for soil decompaction instead.', subjectIds: [], kind: 'project_requirement', scope: 'project', project: 'Hastings park beds' });
   micro.record.id = 'my-rec-fix-soil'; kb.apply(fixed(micro));
@@ -146,12 +149,12 @@ async function main() {
 
   // ---------------- T09 data usage before / after ----------------
   const qs = 'Kinnikinnick drought water';
-  const b9 = new KB(seed, sm).searchKnowledge({ query: qs, limit: 15, record: false, projectContext: { place: 'place:metro_vancouver' } });
-  const a9 = kb.searchKnowledge({ query: qs, limit: 15, projectContext: { place: 'place:metro_vancouver' } });
+  const b9 = new KB(seed, sm).searchKnowledge({ query: qs, limit: 15, record: false, projectContext: { place: 'place:vancouver' } });
+  const a9 = kb.searchKnowledge({ query: qs, limit: 15, projectContext: { place: 'place:vancouver' } });
   check('T09.1 same query, different revision: returned ids change as expected (revision in, excluded/superseded out)', b9.activeRevision !== a9.activeRevision &&
     a9.returnedRecordIds.includes('my-rev-fix-kinni') && !a9.returnedRecordIds.includes(target) && b9.returnedRecordIds.includes(target), JSON.stringify({ b: b9.returnedRecordIds.slice(0, 6), a: a9.returnedRecordIds.slice(0, 6) }));
   check('T09.2 trace stores query, revision and the returned ids', kb.traces.some(t => t.id === a9.traceId && t.returnedRecordIds.join() === a9.returnedRecordIds.join() && t.activeRevision === a9.activeRevision));
-  check('T09.3 results carry place match against the project (cross-region flagged, not hidden)', a9.results.some(r => /different/.test(r.placeMatch || '')) && a9.results.every(r => ['same', 'unknown'].includes(r.placeMatch) || /different/.test(r.placeMatch)), a9.results.map(r => r.placeMatch).join('|'));
+  check('T09.3 results carry a place match against the project (same / within / broader / elsewhere / unknown); other regions are flagged, not hidden', a9.results.some(r => r.placeMatch === 'elsewhere') && a9.results.every(r => ['same', 'within', 'broader', 'elsewhere', 'unknown'].includes(r.placeMatch) && r.placeNote), a9.results.map(r => r.placeMatch).join('|'));
 
   // ---------------- persistence + export / import ----------------
   const store = await new Store('gp-knowledge-test-unit').init(); await store.clearAll();
@@ -185,6 +188,8 @@ async function main() {
 
   check('T04.9 after all edits in several KB instances the whole seed is unchanged', JSON.stringify(seed.records) === seedAll);
 
+  await regressions(seed, sm);
+
   // ---------------- parity fixture for tools/knowledge/kq.py ----------------
   const parityQueries = ['Kinnikinnick drought tolerant', 'Yarrow low irrigation', 'lawn watering restrictions Metro Vancouver', 'Acer griseum', 'Eurybia divaricata listed', 'mycorrhizal compost', 'bog moss', 'Robertson visitors Zizia', '熊果 耐旱'];
   const parity = { baseVersion: kb.baseVersion, activeRevision: kb.activeRevision, events: kb.events, queries: parityQueries.map(q => ({ q, ids: kb.searchKnowledge({ query: q, limit: 20, record: false }).returnedRecordIds,
@@ -199,62 +204,143 @@ async function main() {
   const h = document.createElement('h2'); h.textContent = `${summary.ok}/${summary.total} passed${summary.skipped ? ` (${summary.skipped} skipped)` : ''}`; document.body.insertBefore(h, out);
 }
 
+// ---------------- 02A.1 data-integrity regressions (one per issue in docs/knowledge/redesign-02a1/proposal.html §6, plus the new brief) ----------------
+async function regressions(seed, sm) {
+  const kb = new KB(seed, sm); const base = new KB(seed, sm);
+  const T = 'arctostaphylos-uva-ursi:resistances:mobot01';            // MOBOT, St. Louis, age:established, knowledgeKind attribute
+  const ev = makeRevision(kb, T, { statement: 'In Vancouver it needed summer water for two years before it coped with drought.', valueText: 'needs summer water for two years', why: 'my projects' });
+  ev.record.id = 'my-rev-d01'; kb.apply({ ...ev, id: 'ev-d01', at: T0 });
+  const rv = kb.state.records.get('my-rev-d01');
+  check('D01 a revision does not inherit the original context: no St. Louis text, no age:established, no conditions; place only if the designer gives one', !/st\.? louis/i.test(JSON.stringify(rv.context)) && !rv.context.time.includes('age:established') && rv.context.place === null && rv.context.conditions.length === 0, JSON.stringify(rv.context));
+  check('D02 a revision cites only “me”; the preset record is linked as respondsTo, never as a source of the designer’s words', rv.sourceRefs.length === 1 && rv.sourceRefs[0].sourceId === 'me' && rv.respondsTo === T && kb.searchKnowledge({ query: 'Kinnikinnick summer water', record: false }).results.find(r => r.recordId === 'my-rev-d01')?.sourceRefs.every(s => s.sourceId === 'me'));
+  check('D03 a revision is an observation by default (or the kind the designer chooses) — never the original’s “attribute”', rv.knowledgeKind === 'observation' && makeRevision(kb, T, { statement: 'x', kind: 'practice' }).record.knowledgeKind === 'practice');
+  const c5 = kb.cell('arctostaphylos-uva-ursi', 'resistances');
+  check('D05 a cell that includes your version says so (user, mine[] with what it revises) and keeps the preset status separate — never “unverified from sources” for your words', c5.user && c5.mine.some(m => m.id === 'my-rev-d01' && m.revises === T) && ['verified', 'documented', 'unverified', 'conflict'].includes(c5.state) && !c5.records.some(r => r.id === T), JSON.stringify({ state: c5.state, mine: c5.mine }));
+  const ev2 = makeRevision(kb, 'achillea-millefolium:water_drainage:rhs01', { statement: 'In Vancouver gardens Yarrow needs no summer water once established.', place: 'place:vancouver' });
+  ev2.record.id = 'my-rev-d10'; kb.apply({ ...ev2, id: 'ev-d10', at: T0 });
+  const q10 = kb.searchKnowledge({ query: 'Yarrow summer water Vancouver', record: false, projectContext: { place: 'place:vancouver' } }).results.find(r => r.recordId === 'my-rev-d10');
+  check('D10.a your Vancouver revision matches a Metro Vancouver project as “same” (02A said “different”: duplicate place node)', q10?.placeMatch === 'same', q10?.placeMatch);
+  check('D10.b place relations follow one hierarchy: City of Vancouver within Metro Vancouver; BC broader; UK and Detroit elsewhere', kb.placeRelation('place:city_of_vancouver', 'place:vancouver') === 'within' && kb.placeRelation('place:bc', 'place:vancouver') === 'broader' && kb.placeRelation('place:uk', 'place:vancouver') === 'elsewhere' && kb.placeRelation('place:detroit', 'place:vancouver') === 'elsewhere' && kb.placeRelation('place:detroit', 'place:north_america') === 'within' && !kb.state.entities.has('place:metro_vancouver'));
+  const q11 = kb.searchKnowledge({ query: 'Pycnanthemum flexuosum visitors Robertson', record: false }).results.find(r => r.recordId === 'obs:robertson-1929:pycnanthemum-flexuosum');
+  check('D11 Robertson spelling-only matches are leads: evidenceStatus “name-match lead”, retrieval flags the unchecked taxonomy', q11 && q11.evidenceStatus === 'name-match lead' && q11.flags.some(f => /spelling only/.test(f)), q11 && q11.flags.join(' | '));
+  const sv = AN.survey(kb).plants.find(p => p.id === 'achillea-millefolium');
+  const g = sv.quotes.find(q => /does well in this local climate/i.test(q.text));
+  check('D12 one survey answer stored under two fields shows once (“2 records, one answer”); the derived duplicate joins its source note', g && g.records.length === 2 && sv.quotes.find(q => /spreads vigorously/i.test(q.text))?.records.length === 2 && sv.quotes.length < sv.statements.length, sv.quotes.map(q => q.records.length).join(','));
+  check('D13 database source keys (rhs, eflora…) are not plant names', kb.resolveName('rhs').status === 'none' && kb.resolveName('eflora_native_bc_taxon').status === 'none');
+  const t0 = AN.plantTally(AN.allPlants(base));
+  check('D14 plant counts have an explicit scope, one per stable entity: 150 species · 100 cultivars · 3 placeholders · 32 unconfirmed survey names = 285 taxa (≠ records)', t0.species === 150 && t0.cultivars === 100 && t0.placeholders === 3 && t0.candidates === 32 && t0.total === 285 && new Set(AN.allPlants(base).map(f => f.id)).size === 285, JSON.stringify(t0));
+  const kb15 = new KB(seed, sm); const before = AN.plantTally(AN.allPlants(kb15));
+  const n15 = makeNote(kb15, { text: 'Yarrow self-seeds into gravel paths in my Kitsilano garden.', subjectIds: ['achillea-millefolium'], kind: 'observation' }); kb15.apply({ ...n15, id: 'ev-d15', at: T0 });
+  const after = AN.plantTally(AN.allPlants(kb15)); const f15 = AN.plantFacts(kb15, 'achillea-millefolium');
+  check('D15 a note about an existing plant adds knowledge, not a plant: counts unchanged; the plant gains “with my knowledge”, not “added by me”', JSON.stringify({ ...before, records: 0 }) === JSON.stringify({ ...after, records: 0 }) && after.records === before.records + 1 && f15.contrib.has('annotated') && !f15.contrib.has('added'), JSON.stringify([before, after]));
+  const tc = AN.plantFacts(kb, 'taxon:achillea-millefolium-terra-cotta');
+  check('D16 cultivar coverage keeps direct and species knowledge apart: ‘Terra Cotta’ has its own recipe roles, flowering only via Achillea millefolium', tc.coverage.direct.recipes > 0 && !tc.coverage.direct.season && tc.coverage.via.season > 0 && AN.floweringOf(kb, tc.id).via === 'achillea-millefolium' && tc.coverage.species === 'achillea-millefolium');
+  const rB = AN.recipeComposition(kb, 'system:mix.B-matrix');
+  check('D17 recipe analysis uses the recipe’s real members (46 in B beds, incl. ‘Terra Cotta’ and Sporobolus heterolepis); no unrelated library plant is pulled in', rB.members.length === 46 && rB.members.includes('taxon:achillea-millefolium-terra-cotta') && rB.members.includes('taxon:sporobolus-heterolepis') && !rB.members.includes('polystichum-munitum') && rB.roles.every(R => R.members.every(m => kb.state.records.get(m.recordId)?.predicate === 'fills_role')), rB.members.length);
+  const ten = [...kb.state.entities.values()].filter(e => e.seedSet === 'planting-db-10').map(e => e.id);
+  const net = AN.sharedNetwork(base, ten); const netX = AN.sharedNetwork(base, ten, { expandCommon: true });
+  const grounded = h => h.links.every(l => l.records.length && l.records.every(id => { const r = base.state.records.get(id); return r && r._eff.active && r.subjects.includes(l.plant) && r.concepts.includes(h.id); }));
+  check('D18 library network: every drawn link is backed by active records carrying that concept; concepts on ≥8 of 10 are folded, not deleted, and unfold on request', net.hubs.length && net.hubs.every(h => h.plants.length >= 2 && h.plants.length < 8 && grounded(h)) && net.common.length > 0 && netX.hubs.length > net.hubs.length && netX.hubs.some(h => h.plants.length >= 8) && netX.hubs.every(grounded));
+  const k1 = AN.clusterPlants(ten, net.hubs, 0).length; const k2 = AN.clusterPlants(ten, net.hubs, 0.25).length; const k3 = AN.clusterPlants(ten, net.hubs, 0.99).length;
+  check('D19 exploratory groups are computed from the data, not fixed at three: a looser threshold merges more, a strict one leaves plants ungrouped', k1 === 1 && k3 === 0 && k2 >= 1 && net.groups.length === k2, [k1, k2, k3].join('/'));
+  const kb20 = new KB(seed, sm); const p20 = planAddPlant(kb20, 'Acer griseum'); kb20.apply({ ...p20.event, id: 'ev-d20a', at: T0 });
+  const n20 = makeNote(kb20, { text: 'Peeling bark reads well against a dark hedge.', subjectIds: ['my:acer-griseum'], kind: 'preference' }); kb20.apply({ ...n20, id: 'ev-d20b', at: T0 });
+  const net20 = AN.sharedNetwork(kb20, [...ten, 'my:acer-griseum']); const nb20 = AN.neighbours(kb20, 'my:acer-griseum');
+  check('D20 knowledge without shared links stays discoverable: your new plant is listed as “not linked” in the network, and its note is its neighbour in Connections', net20.isolated.includes('my:acer-griseum') && nb20.some(x => x.group === 'My knowledge' && x.recordIds.includes(n20.record.id)));
+  const ny = AN.neighbours(base, 'achillea-millefolium'); const gy = new Set(ny.map(x => x.group));
+  const ok21 = ny.every(x => x.style === 'identity' || (x.recordIds.length && x.recordIds.every(id => base.state.records.get(id)?._eff.active)));
+  check('D21 cross-collection connections of Yarrow are all grounded in records (identity links excepted) and reach recipes (via ‘Terra Cotta’), research, designers, local data and places', ok21 && ['Planting recipes', 'Research', 'Designers (survey)', 'Local data', 'Where it was recorded', 'Identity'].every(x => gy.has(x)) && ny.find(x => x.id === 'system:mix.B-matrix')?.via === 'taxon:achillea-millefolium-terra-cotta' && ny.find(x => x.id === 'ds:robertson-1929')?.style === 'dotted', [...gy].join(' | '));
+  check('D22 connections can start from research or a recipe and lead back to plants', AN.neighbours(base, 'ds:robertson-1929').some(x => x.id === 'achillea-millefolium') && AN.neighbours(base, 'system:mix.B-matrix').some(x => x.id === 'taxon:achillea-millefolium-terra-cotta') && AN.neighbours(base, 'place:vancouver').some(x => x.id === 'topic:lawn-watering') && AN.neighbours(base, 'src:survey').some(x => x.id === 'achillea-millefolium'));
+  check('D23 shared attributes and list membership are never turned into compatibility or community links', ![...base.state.edges.values()].some(e => /compatib|co_occur|community/.test(e.predicate)) && !net.hubs.some(h => h.plants.length < 2));
+}
+
 async function uiTests() {
   const fr = document.getElementById('ui');
-  fr.src = 'index.html?db=gp-knowledge-test-ui&fresh=1&focus=arctostaphylos-uva-ursi';
-  for (let i = 0; i < 200 && fr.contentDocument?.documentElement?.dataset.ready !== '1'; i++) await sleep(100);
-  const D = fr.contentDocument; const W = fr.contentWindow; const A = W.GPKApp;
-  if (!A) { check('T10.0 UI loads', false, 'no app'); return; }
-  check('T10.0 UI loads the Base: counts pill shows 1,050 records in effect and “base only”', /1,050/.test(D.querySelector('#counts').textContent) && /base only/.test(D.querySelector('#counts').textContent), D.querySelector('#counts').textContent);
+  const load = async (q) => { fr.src = 'index.html?db=gp-knowledge-test-ui' + q; await sleep(150); for (let i = 0; i < 300 && fr.contentDocument?.documentElement?.dataset.ready !== '1'; i++) await sleep(100); await sleep(250); return { D: fr.contentDocument, W: fr.contentWindow, A: fr.contentWindow.GPKApp }; };
+  let { D, W, A } = await load('&fresh=1');
+  if (!A) { check('U00 UI loads', false, 'no app'); return; }
   const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
-  // graph node → inspector
-  const node = [...D.querySelectorAll('#graph .g-node')].find(g => /Polystichum munitum/.test(g.getAttribute('aria-label') || ''));
-  click(node); await sleep(50);
-  check('T10.1 Graph: clicking a plant node opens the shared inspector on that entity', !D.querySelector('#inspector').hidden && /Polystichum munitum/.test(D.querySelector('#inspector h3').textContent));
-  // graph edge → evidence
-  const hit = [...D.querySelectorAll('#graph .g-hit')].find(h => /co-listed/.test(h.textContent));
-  if (hit) { click(hit); await sleep(50); }
-  check('T10.2 Graph: clicking a relation line shows its supporting records', hit && /Relation/.test(D.querySelector('#inspector .kind').textContent) && D.querySelectorAll('#inspector .rec').length >= 1);
-  // matrix cell → same inspector
-  A.lens = 'water'; A.setView('matrix'); await sleep(50);
-  const cell = D.querySelector('#matrix td.cell[data-ent="arctostaphylos-uva-ursi"][data-pred="resistances"]');
-  click(cell); await sleep(50);
-  check('T10.3 Matrix: clicking a cell opens the inspector with that cell’s records', /Matrix cell/.test(D.querySelector('#inspector .kind').textContent) && D.querySelectorAll('#inspector .rec').length >= 5);
-  // table row → same inspector, then revise through the UI
-  A.setView('table'); await sleep(50);
-  const tf = D.querySelector('#tText'); tf.value = 'Kinnikinnick drought established'; tf.dispatchEvent(new W.Event('input')); await sleep(50);
-  const row = D.querySelector('#table tr.row[data-rec="arctostaphylos-uva-ursi:resistances:mobot01"]');
-  click(row); await sleep(50);
-  check('T10.4 Table: clicking a row opens the inspector on that record', /Record/.test(D.querySelector('#inspector .kind').textContent) && D.querySelector('#inspector').textContent.includes('arctostaphylos-uva-ursi:resistances:mobot01'));
-  click(D.querySelector('#inspector [data-act="revise"]')); await sleep(30);
-  D.querySelector('#rvVal').value = 'drought tolerant once established; summer water for two years in Vancouver';
-  D.querySelector('#rvWhy').value = 'UI test';
-  click(D.querySelector('#rvOk')); await sleep(80);
-  const revRow = [...D.querySelectorAll('#table tr.row')].find(tr => /your revision/.test(tr.textContent));
-  check('T10.5 Revise in the inspector → table shows “your revision”; original row shown as revised (history filter)', !!revRow && /mine \+0 ~1/.test(D.querySelector('#counts').textContent), D.querySelector('#counts').textContent);
-  A.lens = 'water'; A.setView('matrix'); await sleep(50);
-  const mcell = D.querySelector('#matrix td.cell[data-ent="arctostaphylos-uva-ursi"][data-pred="resistances"]');
-  check('T10.6 Matrix updates from the same state: cell marked as yours and shows the revised value', mcell.classList.contains('user') && /summer water/.test(mcell.textContent));
-  A.setView('graph'); A.setFocus('arctostaphylos-uva-ursi'); await sleep(50);
-  check('T10.7 Graph updates: the revised claim’s link is drawn as your knowledge', D.querySelectorAll('#graph .g-edge.mine').length >= 1 || D.querySelectorAll('#graph .g-node.mine').length >= 1);
-  // add a note through the dialog
-  A.openAdd('note', { subjects: ['arctostaphylos-uva-ursi'] }); await sleep(30);
-  const ta = D.querySelector('#anText'); ta.value = 'Needs extra irrigation during establishment on south-facing slopes (my observation, 2024).'; ta.dispatchEvent(new W.Event('input'));
-  D.querySelector('#anKind').value = 'observation';
-  click(D.querySelector('#anGo')); await sleep(80);
-  check('T10.8 Add knowledge → note appears as a record node in the graph and in the inspector', [...D.querySelectorAll('#graph .g-node')].some(g => /Needs extra irrigation/.test(g.textContent)) && /Needs extra irrigation/.test(D.querySelector('#inspector').textContent));
-  // reload: persistence
-  fr.src = 'index.html?db=gp-knowledge-test-ui&view=matrix&lens=water';
-  await sleep(200);
-  for (let i = 0; i < 200 && fr.contentDocument?.documentElement?.dataset.ready !== '1'; i++) await sleep(100);
-  const D2 = fr.contentDocument;
-  check('T10.9 after reload the revision and the note are still in effect (IndexedDB)', /mine \+1 ~1/.test(D2.querySelector('#counts').textContent) && /summer water/.test(D2.querySelector('#matrix td.cell[data-ent="arctostaphylos-uva-ursi"][data-pred="resistances"]').textContent), D2.querySelector('#counts').textContent);
-  // undo from the changes drawer
-  const A2 = fr.contentWindow.GPKApp; A2.openChanges(); await sleep(30);
-  const undos = [...D2.querySelectorAll('#changes [data-undo]')];
-  for (const b of undos) { b.dispatchEvent(new fr.contentWindow.MouseEvent('click', { bubbles: true })); await sleep(40); }
-  check('T10.10 undo both changes in the drawer → counts back to “base only” and the matrix cell shows the original', /base only/.test(D2.querySelector('#counts').textContent) && !/summer water/.test(D2.querySelector('#matrix td.cell[data-ent="arctostaphylos-uva-ursi"][data-pred="resistances"]').textContent), D2.querySelector('#counts').textContent);
-  check('T10.11 GPK query API is exposed read-only on the page', Object.isFrozen(fr.contentWindow.GPK) && typeof fr.contentWindow.GPK.searchKnowledge === 'function' && !('commit' in fr.contentWindow.GPK));
+  const dbl = el => el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+  const $ = s => D.querySelector(s); const $$ = s => [...D.querySelectorAll(s)];
+  const text = s => ($(s)?.textContent || '').replace(/\s+/g, ' ');
+  check('U01 default workspace: Plant Library network of the 10 full profiles with illustrations; Combined layer; rail counts 285 taxa (150 species · 100 cultivars)', $$('#cbody .node.plant').length === 10 && $$('#cbody .node.plant image').length === 10 && $('#layers [data-l="combined"]').getAttribute('aria-checked') === 'true' && /285/.test(text('[data-col="library"]')) && /150 species · 100 cultivars/.test(text('[data-col="library"]')) && $('#insp').hidden);
+  const canvasW0 = $('#canvas').getBoundingClientRect().width;
+  click($$('#cbody .node.plant').find(g => g.dataset.ent === 'achillea-millefolium')); await sleep(260);
+  const cr = $('#canvas').getBoundingClientRect(); const ir = $('#insp').getBoundingClientRect();
+  check('U02 selecting a plant opens the inspector, which narrows the canvas instead of covering it', !$('#insp').hidden && /Yarrow/.test(text('#insp h3')) && cr.width < canvasW0 - 300 && cr.right <= ir.left + 1, `${canvasW0} → ${cr.width}; canvas.right ${cr.right} insp.left ${ir.left}`);
+  A.setView('compare'); await sleep(120);
+  const selRow = $('#cbody tr.sel'); A.setView('profiles'); await sleep(120); const selPlate = $('#cbody .plate.sel');
+  check('U03 one selection across views: Compare row and Profiles plate are highlighted for the same plant the inspector shows', selRow?.dataset.key === 'achillea-millefolium' && selPlate?.dataset.key === 'achillea-millefolium' && /Yarrow/.test(text('#insp h3')));
+  click($('#insp [data-act="explore"]')); await sleep(250);
+  const ids = $$('#cc .node[data-id]').map(n => n.dataset.id);
+  check('U04 Explore connections from the inspector: Yarrow’s graph reaches the B beds recipe, Robertson 1929, the designer survey and Metro Vancouver', A.view === 'connections' && ['system:mix.B-matrix', 'ds:robertson-1929', 'src:survey', 'place:vancouver'].every(x => ids.includes(x)), ids.slice(0, 20).join(','));
+  dbl($('#cc .node[data-id="ds:robertson-1929"]')); await sleep(250);
+  check('U05 walking the graph: double-click Robertson 1929 → it becomes the centre, its plants include Yarrow, the trail leads back', A.focus === 'ds:robertson-1929' && $$('#cc .node[data-id]').some(n => n.dataset.id === 'achillea-millefolium' || n.dataset.more) && /Yarrow/.test(text('#cbody .crumbs')));
+  // add a new plant through the one entry
+  A.open('library', 'profiles'); A.openAdd(); await sleep(80);
+  const ta = $('#adText'); ta.value = 'Acer griseum'; ta.dispatchEvent(new W.Event('input')); await sleep(60);
+  check('U06 Add knowledge reads a short name as a plant name and states that nothing will be invented', /provisional/.test(text('#adOut')) && /stay unknown/.test(text('#adOut')));
+  click($('#adOut [data-addplant]')); await sleep(250);
+  check('U07 adding a new plant: 150 → 151 species; it is marked provisional and yours; the dialog then asks what you know about it', /151 species/.test(text('[data-col="library"]')) && /◆|added/.test(text('[data-col="personal"]')) && D.querySelector('#addDlg').open && $('#adText').placeholder.includes('Acer griseum'));
+  D.querySelector('#addDlg').close(); await sleep(60);
+  // knowledge about an existing plant
+  A.select({ kind: 'entity', id: 'achillea-millefolium' }); await sleep(80); A.openAdd(); await sleep(80);
+  const t2 = $('#adText'); t2.value = 'I prefer Yarrow for low-irrigation plantings in Vancouver; it self-seeds into gravel.'; t2.dispatchEvent(new W.Event('input')); await sleep(80);
+  const kindSel = $('#adOut [data-k][aria-checked="true"]')?.dataset.k; const placeSel = $('#adPlace')?.value;
+  check('U08 a sentence is read as knowledge in your words: Yarrow linked, “prefer” pre-selects Preference, Vancouver pre-selects the place — all visible and changeable', /Achillea millefolium/.test(text('#adOut .chips')) && kindSel === 'preference' && placeSel === 'place:vancouver', `${kindSel} ${placeSel}`);
+  click($('#adOut [data-save]')); await sleep(260);
+  check('U09 the note does not add a plant (still 151 species) and appears at once in the inspector and in Compare (Mine)', /151 species/.test(text('[data-col="library"]')) && /low-irrigation/.test(text('#insp')) && (() => { A.setView('compare'); return /◆ 1/.test(text('#cbody tr[data-key="achillea-millefolium"] td:last-child')); })());
+  // edit my version of a preset record
+  A.select({ kind: 'record', id: 'arctostaphylos-uva-ursi:resistances:mobot01' }); await sleep(100);
+  click($('#insp [data-act="revise"]')); await sleep(60);
+  $('#rvText').value = 'In my Vancouver projects Kinnikinnick needed summer water for its first two years.'; click($('#rvOk')); await sleep(260);
+  check('U10 Edit my version: the inspector shows Preset (struck through) against my version; it does not carry St. Louis or MOBOT', $('#insp .vs') && /needed summer water/.test(text('#insp .vs .mine')) && !/St\. Louis/.test(text('#insp .facts')) && /me \(this browser\)/.test(text('#insp .facts')));
+  const r10 = W.GPK.searchKnowledge({ query: 'Kinnikinnick summer water drought', limit: 20, record: false });
+  check('U11 retrieval reads the same state: my version is returned, the replaced MOBOT record is not', r10.results.some(r => r.origin === 'user' && /summer water/.test(r.statement)) && !r10.returnedRecordIds.includes('arctostaphylos-uva-ursi:resistances:mobot01'));
+  // layers
+  A.open('library', 'network'); await sleep(150);
+  A.setLayer('mine'); await sleep(200);
+  const fadedPlants = $$('#cbody .node.plant.fade').length; const minePlants = $$('#cbody .node.plant.mine').map(n => n.dataset.ent);
+  A.setLayer('preset'); await sleep(200);
+  const presetMine = $$('#cbody .node.plant.mine').length + D.querySelectorAll('#cbody .mk-mine, #cbody .mine-t').length;
+  A.select({ kind: 'record', id: 'arctostaphylos-uva-ursi:resistances:mobot01' }); await sleep(100);
+  const presetRec = text('#insp');
+  check('U12 Preset / My knowledge / Combined use one view: My knowledge fades the rest and keeps my plants; Preset shows no personal marks and the original record in effect', fadedPlants >= 6 && minePlants.includes('achillea-millefolium') && minePlants.includes('arctostaphylos-uva-ursi') && presetMine === 0 && !/replaced by mine/.test(presetRec) && /St\. Louis|Missouri/.test(presetRec), `faded ${fadedPlants} mine ${minePlants} presetMine ${presetMine}`);
+  A.setLayer('combined'); await sleep(120);
+  // leave out and restore
+  A.select({ kind: 'record', id: 'achillea-millefolium:water_drainage:mobot01' }); await sleep(80);
+  const hasRec = !!W.GPKApp.kb.state.records.get('achillea-millefolium:water_drainage:mobot01');
+  if (hasRec) { click($('#insp [data-act="exclude"]')); await sleep(40); $('#exWhy').value = 'UI test'; click($('#exOk')); await sleep(200); }
+  const exOut = hasRec && !W.GPK.searchKnowledge({ query: 'Yarrow water average', limit: 40, record: false }).returnedRecordIds.includes('achillea-millefolium:water_drainage:mobot01');
+  if (hasRec) { A.select({ kind: 'record', id: 'achillea-millefolium:water_drainage:mobot01' }); await sleep(80); click($('#insp [data-act="include"]')); await sleep(200); }
+  check('U13 Leave out → gone from retrieval, shown as “left out”; Restore → back in effect', hasRec && exOut && W.GPKApp.kb.state.records.get('achillea-millefolium:water_drainage:mobot01')._eff.active);
+  // import a list through the same entry
+  A.openAdd(); await sleep(60);
+  const t3 = $('#adText'); t3.value = 'Achillea millefolium\nYarrow\nirrigation\nEurybia divaricata'; t3.dispatchEvent(new W.Event('input')); await sleep(80);
+  const disabled = $('#tGo').disabled;
+  $('#tTitle').value = 'UI test list'; $('#tTitle').dispatchEvent(new W.Event('input')); $('#tSrc').value = 'typed in the test'; $('#tSrc').dispatchEvent(new W.Event('input')); await sleep(60);
+  click($('#tGo')); await sleep(260);
+  const lst = [...W.GPKApp.kb.state.entities.values()].find(e => e.type === 'list' && e.name === 'UI test list');
+  const mem = lst ? [...W.GPKApp.kb.state.records.values()].filter(r => r.objects?.includes(lst.id)) : [];
+  check('U14 a pasted list is read as a list; import waits for a title and a source; Yarrow twice = one membership; “irrigation” is not linked and not counted', disabled && lst && mem.length === 2 && mem.filter(r => r.subjects.includes('achillea-millefolium')).length === 1 && W.GPKApp.kb.state.datasets.get(lst.datasetId).unmatched.some(u => u.raw === 'irrigation'), mem.length);
+  // personal view, recipes, details hidden
+  A.open('personal'); await sleep(150);
+  check('U15 Personal knowledge lists the added plant, the note, my version against the original, the exclusion+restore and the list with its unlinked row', /Acer griseum/.test(text('#cbody')) && /low-irrigation/.test(text('#cbody')) && $('#cbody .vs') && /not linked/.test(text('#cbody')) && $$('#cbody .timeline .ev').length >= 6);
+  A.open('recipes'); await sleep(150);
+  check('U16 Planting recipes: B beds composition draws its 46 real members by plan role, with a ground line before the bulbs', $$('#cbody .m').length >= 46 && $('#cbody .stratum.ground-line') && /46/.test(text('#chead .scope')));
+  A.select({ kind: 'record', id: 'achillea-millefolium:water_drainage:rhs01' }); await sleep(80);
+  const det = $('#insp details.details');
+  check('U17 technical detail is folded: record ids, licences and original fields live under “Details”, closed by default', det && !det.open && /record id/.test(det.textContent) && !/achillea-millefolium:water_drainage:rhs01/.test([...D.querySelectorAll('#insp .ibody > :not(details)')].map(x => x.textContent).join(' ')));
+  // persistence and undo
+  const nEv = W.GPKApp.kb.events.length;
+  ({ D, W, A } = await load(''));
+  const $2 = s => D.querySelector(s);
+  check('U18 after reload every change is still in effect (IndexedDB): 152 species (Acer griseum + Eurybia divaricata from the list), my version, the list', W.GPKApp.kb.events.length === nEv && /152 species/.test(($2('[data-col="library"]')?.textContent || '')) && W.GPK.searchKnowledge({ query: 'Kinnikinnick summer water', limit: 10, record: false }).results.some(r => r.origin === 'user'), `events ${W.GPKApp.kb.events.length}/${nEv} rail ${($2('[data-col="library"]')?.textContent || '').replace(/\s+/g, ' ')}`);
+  A.open('personal'); await sleep(150);
+  for (let i = 0; i < 12; i++) { const b = D.querySelector('#cbody [data-act="undo"]'); if (!b) break; b.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await sleep(120); }
+  const live = W.GPKApp.kb.liveEvents().live.filter(e => e.type !== 'undo').length;
+  check('U19 undoing everything returns the effective state to the Preset exactly (150 species, Preset records)', live === 0 && /150 species/.test(D.querySelector('[data-col="library"]').textContent) && W.GPKApp.kb.counts().active === W.GPKApp.kbBase.counts().active, live);
+  check('U20 the LLM query interface on the page is read-only and frozen', Object.isFrozen(W.GPK) && typeof W.GPK.searchKnowledge === 'function' && !('commit' in W.GPK));
 }
 
 main().catch(e => { check('test harness', false, e.stack || e); document.getElementById('summary').dataset.json = JSON.stringify({ total: results.length, ok: results.filter(r => r.ok).length, results }); });

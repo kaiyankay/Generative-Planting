@@ -4,56 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generative Planting — Knowledge</title>
-<meta name="description" content="Dynamic Knowledge Canvas: the Planting Intelligence knowledge base as Base + personal layer, with linked graph, matrix and table views and a query interface for future LLM use.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%236F8A4C%27/%3E%3C/svg%3E">
+<meta name="description" content="Knowledge Workspace: the preset Planting Intelligence knowledge and your own knowledge as one effective state — collections, plant profiles, networks, phenology, recipes, survey and research — readable by people and, through the same query interface, by a future LLM.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 15V6M8 11 4.5 7M8 9.5l3.6-4%27 stroke=%27%23252A25%27 fill=%27none%27 stroke-width=%271.3%27/%3E%3Ccircle cx=%278%27 cy=%274.5%27 r=%271.6%27 fill=%27%2382967D%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..700;1,62..125,300..700&family=DM+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="src/app.css">
 </head>
 <body>
 <div id="app">
-  <header class="kbar">
-    <div class="brand">Generative Planting<small>Oudolf Garden Detroit · knowledge, phase 02A</small></div>
-    <nav class="nav" aria-label="Sections">
-      <a href="../index.html">Design</a>
-      <a href="./" aria-current="page">Knowledge</a>
-    </nav>
-    <div class="spacer"></div>
-    <button class="counts" id="counts" title="What your knowledge changed (and undo)" aria-label="Changes to the base">…</button>
-  </header>
-
-  <div class="ktools">
-    <div class="search">
-      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.6"/></svg>
-      <input id="q" type="search" placeholder="Search plants, relationships or knowledge…" autocomplete="off" aria-label="Search">
+  <header class="top">
+    <a class="wordmark" href="../index.html" title="Generative Planting — Design">Generative Planting</a>
+    <nav class="sections" aria-label="Sections"><a href="../index.html">Design</a><a href="./" aria-current="page">Knowledge</a></nav>
+    <div class="search" role="search">
+      <svg class="ic" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.2"/><path d="m12.4 12.4 4.6 4.6"/></svg>
+      <input id="q" type="search" placeholder="Search plants, places, research, notes" autocomplete="off" aria-label="Search the knowledge">
       <div class="suggest" id="suggest" hidden></div>
     </div>
-    <div class="seg" role="group" aria-label="View" id="views">
-      <button data-v="graph" aria-pressed="true">Graph</button>
-      <button data-v="matrix" aria-pressed="false">Matrix</button>
-      <button data-v="table" aria-pressed="false">Table</button>
-    </div>
-    <div class="seg small" role="group" aria-label="Layer" id="layers" title="Base = the read-only preset snapshot · Base + mine = what is in effect now · Mine = only what you added or changed">
-      <button data-l="base" aria-pressed="false">Base</button>
-      <button data-l="all" aria-pressed="true">Base + mine</button>
-      <button data-l="mine" aria-pressed="false">Mine</button>
-    </div>
     <div class="spacer"></div>
-    <button class="btn" id="btnRetrieval" title="Run the same query an LLM tool would run, and compare before / after your edits">Retrieval</button>
-    <button class="btn primary" id="btnAdd">+ Add knowledge</button>
+    <div class="layers" role="radiogroup" aria-label="Knowledge layer" id="layers">
+      <button role="radio" data-l="preset" aria-checked="false" title="The prepared professional knowledge, exactly as migrated (read-only)">Preset</button>
+      <button role="radio" data-l="mine" aria-checked="false" title="What you added, changed or left out — shown against its preset context">My knowledge<span class="n" id="mineN"></span></button>
+      <button role="radio" data-l="combined" aria-checked="true" title="Preset + your knowledge: what is in effect now (what retrieval returns)">Combined</button>
+    </div>
+    <button class="btn primary" id="btnAdd"><svg class="ic" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>Add knowledge</button>
+    <button class="iconbtn" id="btnMore" title="Data &amp; access: LLM retrieval, history, export, sources" aria-label="Data and access"><svg class="ic" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r=".9" fill="currentColor"/><circle cx="10" cy="10" r=".9" fill="currentColor"/><circle cx="15.5" cy="10" r=".9" fill="currentColor"/></svg></button>
+  </header>
+  <div class="work" id="work">
+    <nav class="rail" id="rail" aria-label="Collections"></nav>
+    <main class="canvas" id="canvas">
+      <div class="chead" id="chead"></div>
+      <div class="cbody" id="cbody"></div>
+    </main>
+    <aside class="insp" id="insp" hidden aria-label="Inspector"></aside>
   </div>
-
-  <main class="stage" id="stage">
-    <section class="view on" id="graph" aria-label="Graph"></section>
-    <section class="view" id="matrix" aria-label="Matrix"></section>
-    <section class="view" id="table" aria-label="Table"></section>
-    <aside class="inspector" id="inspector" hidden aria-label="Inspector"></aside>
-  </main>
 </div>
-
-<aside class="drawer" id="changes" hidden aria-label="Your changes"></aside>
-<aside class="drawer" id="retrieval" hidden aria-label="Retrieval"></aside>
-<dialog id="add" aria-label="Add knowledge"></dialog>
-<div class="toast" id="toast" hidden></div>
-<div id="loading" class="empty" style="position:fixed;inset:0;background:var(--paper);z-index:100">Loading the knowledge base…</div>
+<dialog id="addDlg" aria-label="Add knowledge"></dialog>
+<dialog id="moreDlg" class="wide" aria-label="Data and access"></dialog>
+<div class="toast" id="toast" hidden role="status"></div>
+<div id="loading">Loading the knowledge…</div>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

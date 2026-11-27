@@ -117,3 +117,16 @@ Validation (both implementations): ids unique, every subject/object must exist, 
 ## Versioning the Base
 
 Rebuild with a new planting-db SHA (`build_seed.py --sha …`) → new `baseVersion`. Record ids are stable across rebuilds (claim ids), so personal events keep pointing at the same records; a record that disappeared from the source leaves its events inert and visible in the change log.
+
+## Phase 02A.1 additions (backwards compatible; workspace format unchanged)
+
+| Field | On | Meaning |
+|---|---|---|
+| `respondsTo` | personal revision / note | the preset record the designer answers; **not** a source of the designer's words (`sourceRefs` = `me` only) |
+| `taxonMatch` `{method, checked, note}` | Robertson 1929 observation records | how the 1929 plant name was matched (exact spelling) and that it is not taxonomically checked; `evidenceStatus: "name-match lead"` |
+| `plantType` + `plantTypeBasis` | Detroit taxa | type as listed in the spatial model's species list (field not marked inferred); heights, spreads and colours there are inferred and are **not** imported |
+| `parent` | places | every place reaches `place:global` through `narrower_than` (Detroit, Carlinville → North America) |
+| `dataset.unmatched[]` `{row, raw, why, candidates}` | imported tables | rows that could not be linked; kept with the table, never turned into records |
+| `cites {text, url}` | personal note (optional) | a reference the designer relies on; the record's source is still `me` |
+
+Rules added: a revision's `context` starts empty (place only if given, time = the day written); list membership is one record per (plant, list) with `datasetRows` listing every source row; place relation for retrieval = same / within / broader / elsewhere / unknown.

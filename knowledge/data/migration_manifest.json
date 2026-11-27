@@ -12,7 +12,7 @@
  },
  "out": {
   "entities": {
-   "concept": 441,
+   "concept": 440,
    "plant": 182,
    "dataset": 2,
    "cultivar": 103,
@@ -20,7 +20,7 @@
    "role": 26,
    "topic": 2
   },
-  "entities_total": 764,
+  "entities_total": 763,
   "records": {
    "planting-db claim": 615,
    "planting-db relation": 60,
@@ -31,17 +31,17 @@
   "records_total": 1083,
   "records_active": 1050,
   "relations": {
-   "documented": 504,
+   "documented": 506,
    "derived": 204,
    "candidate": 42
   },
-  "relations_total": 750,
+  "relations_total": 752,
   "datasets": {
    "ds:robertson-1929": 1998
   },
   "sources": 55,
   "aiChecks": 534,
-  "baseVersion": "base-d36a18bea643"
+  "baseVersion": "base-ebbbf3db18e5"
  },
  "excluded": [
   {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Knowledge query CLI — the retrieval contract outside the browser (for a future LLM tool server, scripts and tests).
 
-  python3 -I tools/knowledge/kq.py search "Kinnikinnick drought" [--workspace my-knowledge.json] [--place place:metro_vancouver] [--limit 20]
+  python3 -I tools/knowledge/kq.py search "Kinnikinnick drought" [--workspace my-knowledge.json] [--place place:vancouver] [--limit 20]
   python3 -I tools/knowledge/kq.py records --subject arctostaphylos-uva-ursi [--predicate resistances] [--history]
   python3 -I tools/knowledge/kq.py entity achillea-millefolium
   python3 -I tools/knowledge/kq.py resolve "Yarrow"
@@ -145,12 +145,26 @@ class KB:
 
     def label(self, i): return (self.entities.get(i) or {}).get("name") or i
 
+    def place_chain(self, p):
+        par = {r["from"]: r["to"] for r in self.seed["relations"] if r["predicate"] == "narrower_than" and r["from"].startswith("place:") and r["to"].startswith("place:")}
+        out = []
+        while p and len(out) < 12: out.append(p); p = par.get(p)
+        return out
+
+    def place_relation(self, rp, pp):   # mirrors KB.placeRelation in knowledge/src/kb.js
+        if not rp: return "unknown"
+        if rp == pp: return "same"
+        if pp in self.place_chain(rp): return "within"
+        if rp in self.place_chain(pp): return "broader"
+        return "elsewhere"
+
     def record_out(self, r):
         flags = []
         if r.get("origin") == "user": flags.append("personal knowledge (designer-provided; not externally verified)")
         if r.get("knowledgeKind") in ("selection_reason", "practitioner_note", "preference", "practice"): flags.append("experience or preference — use as a lead, not as a measured trait")
         if r.get("extraction") == "not_run": flags.append("free text; no extraction was run")
         if r.get("evidenceStatus") == "unverified": flags.append("unverified in source database")
+        if r.get("taxonMatch") and not r["taxonMatch"].get("checked"): flags.append("historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence")
         o = {"recordId": r["id"], "subjects": [{"id": s, "name": self.label(s)} for s in r["subjects"]], "objects": [{"id": s, "name": self.label(s)} for s in r.get("objects") or []],
              "predicate": r["predicate"], "value": r.get("value"), "statement": r.get("statement"), "quote": r.get("quote"), "context": r.get("context"), "concepts": r.get("concepts") or [],
              "sourceRefs": [dict(s, sourceName=(self.sources.get(s["sourceId"]) or {}).get("name") or s["sourceId"]) for s in r.get("sourceRefs") or []],
@@ -183,7 +197,7 @@ class KB:
         results = []
         for score, _, r in hits:
             o = self.record_out(r); o["score"] = score
-            if place: rp = (r.get("context") or {}).get("place"); o["placeMatch"] = "unknown" if not rp else "same" if rp == place else "different — do not transfer without checking"
+            if place: o["placeMatch"] = self.place_relation((r.get("context") or {}).get("place"), place); o["placeNote"] = PLACE_NOTE[o["placeMatch"]]
             results.append(o)
         missing = [{"entityId": i, "name": self.label(i), "note": "entity known but no active records: attributes unknown"} for i in sorted(named)
                    if (self.entities.get(i) or {}).get("type") in ("plant", "cultivar") and not self.records_of(i)]
@@ -200,6 +214,10 @@ class KB:
         plants = [e for e in ents if e["type"] in ("plant", "cultivar")] or ents
         st = "exact" if len(plants) == 1 else "ambiguous" if plants else "none"
         return {"query": name, "status": st, "matches": [{"id": e["id"], "name": e["name"], "type": e["type"], "status": e.get("status")} for e in plants]}
+
+
+PLACE_NOTE = {"same": "same place as the project", "within": "recorded inside the project region", "broader": "recorded for a larger region that contains the project place",
+              "elsewhere": "recorded elsewhere — do not transfer without checking", "unknown": "place not stated"}
 
 
 def load(workspace=None):

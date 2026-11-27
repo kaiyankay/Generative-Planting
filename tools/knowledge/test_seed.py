@@ -79,7 +79,7 @@ def main():
     check("T06.b Robertson's Achillea millefolium attaches to the existing achillea-millefolium (no duplicate entity)", yar and yar["subjects"] == ["achillea-millefolium"])
     wat = [r for r in S["records"] if r["id"].startswith("mvw:")]
     check("T07.a 7 Metro Vancouver water records: no plant subject, place Metro Vancouver, quote verified, no litres-saved claims",
-          len(wat) == 7 and all(all(E[s]["type"] == "topic" for s in r["subjects"]) and r["context"]["place"] == "place:metro_vancouver" and r["sourceRefs"][0]["quoteVerified"] for r in wat)
+          len(wat) == 7 and all(all(E[s]["type"] == "topic" for s in r["subjects"]) and r["context"]["place"] == "place:vancouver" and r["sourceRefs"][0]["quoteVerified"] for r in wat)
           and not any(re.search(r"sav(e|es|ing) \d|litres? saved", r["statement"]) for r in wat))
     fr = [r for r in S["records"] if r["predicate"] == "fills_role"]
     check("T08.a Detroit roles are per recipe: every fills_role points at a role of one system; ecological role null (unknown)",
@@ -110,6 +110,27 @@ def main():
     check("T11.b private-inputs/ is git-ignored and nothing in it is tracked", not priv and "private-inputs/" in open(os.path.join(ROOT, ".gitignore")).read())
     slide_terms = ["Pollinator visits to forbs", "Claytonia virginica\",923", "PERENNIALS TO OVERSEED"]
     check("T11.c no slide tables or lists in the public seed", not any(t in blob for t in slide_terms))
+
+    # ---- 02A.1 data-integrity regressions (seed side)
+    places = [e for e in S["entities"] if e.get("facet") == "place"]
+    named_mv = [e["id"] for e in places if e["name"] == "Metro Vancouver" or "Metro Vancouver" in (e.get("aliases") or [])]
+    check("D10.a one place entity for Metro Vancouver (place:vancouver); the 02A duplicate place:metro_vancouver is gone",
+          "place:metro_vancouver" not in E and named_mv == ["place:vancouver"], named_mv)
+    check("D10.b Metro Vancouver water rules sit on place:vancouver (records and the applies_in object)",
+          all(R[i]["context"]["place"] == "place:vancouver" and R[i]["objects"] == ["place:vancouver"] for i in R if i.startswith("mvw:")))
+    parent = {r["from"]: r["to"] for r in S["relations"] if r["predicate"] == "narrower_than" and r["from"].startswith("place:")}
+    def chain(p):
+        out = [p]
+        while out[-1] in parent and len(out) < 10: out.append(parent[out[-1]])
+        return out
+    check("D10.c every place reaches place:global through narrower_than (Detroit and Illinois joined via North America)",
+          all(chain(p["id"])[-1] == "place:global" for p in places if p["id"] != "place:global"), {p["id"]: chain(p["id"]) for p in places if chain(p["id"])[-1] != "place:global"})
+    rob = [r for r in S["records"] if r["id"].startswith("obs:robertson-1929:")]
+    check("D11 Robertson 1929 plant matches are spelling-only leads: evidenceStatus 'name-match lead', taxonMatch.checked false, never 'documented'",
+          len(rob) == 38 and all(r["evidenceStatus"] == "name-match lead" and r["taxonMatch"]["checked"] is False for r in rob))
+    det = [e for e in S["entities"] if e.get("layer") == "Detroit model taxon"]
+    check("D15 Detroit taxa carry only the plan's plant type; no inferred height, spread or colour from the spatial model enters the knowledge base",
+          sum(1 for e in det if e.get("plantType")) > 200 and not any(k in e for e in det for k in ("nominalHeightM", "nominalSpreadM", "displayFlower", "displayLeaf", "formProxy")))
 
     out = {"total": len(results), "ok": sum(r["ok"] for r in results), "results": results, "seed": S["meta"]}
     os.makedirs(os.path.join(ROOT, "docs", "qa"), exist_ok=True)

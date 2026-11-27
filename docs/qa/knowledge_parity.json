@@ -1,6 +1,6 @@
 {
- "baseVersion": "base-d36a18bea643",
- "activeRevision": "base-d36a18bea643+8e:8568833b",
+ "baseVersion": "base-ebbbf3db18e5",
+ "activeRevision": "base-ebbbf3db18e5+8e:8568833b",
  "events": [
   {
    "id": "ev-fix-1",
@@ -52,7 +52,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
+      "locator": "typed in the Knowledge canvas 2026-11-27 01:56"
      }
     ],
     "knowledgeKind": "preference",
@@ -66,7 +66,7 @@
    "at": "2026-11-26T12:00:00.000Z",
    "type": "revise_record",
    "target": "arctostaphylos-uva-ursi:resistances:mobot01",
-   "label": "Revised arctostaphylos-uva-ursi:resistances:mobot01",
+   "label": "Revised Tolerates / resists · Arctostaphylos uva-ursi",
    "record": {
     "id": "my-rev-fix-kinni",
     "subjects": [
@@ -90,10 +90,10 @@
     "statement": "In my Vancouver projects Kinnikinnick needed summer water for its first two years; drought tolerant only once established.",
     "concepts": [],
     "context": {
-     "text": "species; Missouri Botanical Garden Plant Finder, St. Louis growing conditions; once established",
-     "place": "place:st_louis",
+     "text": "my practice",
+     "place": null,
      "time": [
-      "age:established"
+      "2026-11-26"
      ],
      "conditions": [],
      "cultivar": null,
@@ -103,21 +103,13 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "personal revision of arctostaphylos-uva-ursi:resistances:mobot01 — own observation, 3 projects"
-     },
-     {
-      "sourceId": "mobot",
-      "sourceType": "database",
-      "locator": "planting-db plants/arctostaphylos-uva-ursi.json · claim arctostaphylos-uva-ursi:resistances:mobot01",
-      "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=279933",
-      "accessed": "2026-11-02"
+      "locator": "my revision of arctostaphylos-uva-ursi:resistances:mobot01 — own observation, 3 projects"
      }
     ],
-    "knowledgeKind": "attribute",
-    "evidenceStatus": "personal revision",
-    "derivedFrom": [
-     "arctostaphylos-uva-ursi:resistances:mobot01"
-    ],
+    "respondsTo": "arctostaphylos-uva-ursi:resistances:mobot01",
+    "knowledgeKind": "observation",
+    "evidenceStatus": "personal",
+    "extraction": "not_run",
     "layer": "personal",
     "why": "own observation, 3 projects"
    }
@@ -133,7 +125,7 @@
    "id": "ev-fix-5",
    "at": "2026-11-26T12:00:00.000Z",
    "type": "batch",
-   "label": "Imported Mechanism test list (6 rows)",
+   "label": "Imported Mechanism test list (6 rows, 1 not linked)",
    "events": [
     {
      "type": "add_source",
@@ -186,7 +178,18 @@
       ],
       "fileName": "list_names_mechanism.csv",
       "mode": "list",
-      "origin": "user"
+      "origin": "user",
+      "unmatched": [
+       {
+        "row": 5,
+        "raw": "irrigation",
+        "why": "ambiguous",
+        "candidates": [
+         "topic:lawn-watering",
+         "topic:planting-bed-watering"
+        ]
+       }
+      ]
      }
     },
     {
@@ -200,218 +203,6 @@
       "layer": "personal",
       "note": "a named list: membership only — not co-occurrence, compatibility or tested adaptation",
       "datasetId": "my-ds:fixture-mech"
-     }
-    },
-    {
-     "type": "add_record",
-     "record": {
-      "subjects": [
-       "achillea-millefolium"
-      ],
-      "concepts": [],
-      "datasetId": "my-ds:fixture-mech",
-      "datasetRows": [
-       0
-      ],
-      "raw": {
-       "plant name": "Achillea millefolium",
-       "note": "existing planting-db plant"
-      },
-      "sourceRefs": [
-       {
-        "sourceId": "my-src:fixture-mech",
-        "sourceType": "user dataset",
-        "locator": "list_names_mechanism.csv · row 2 (after header)",
-        "datasetId": "my-ds:fixture-mech",
-        "rows": [
-         0
-        ]
-       }
-      ],
-      "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": null,
-      "id": "my-rec:fixture-mech:0",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "Achillea millefolium is listed in “Mechanism test list”.",
-      "context": {
-       "text": "list membership as imported",
-       "place": null,
-       "time": [],
-       "conditions": [],
-       "cultivar": null,
-       "scope": "source"
-      },
-      "knowledgeKind": "list_membership"
-     }
-    },
-    {
-     "type": "add_record",
-     "record": {
-      "subjects": [
-       "achillea-millefolium"
-      ],
-      "concepts": [],
-      "datasetId": "my-ds:fixture-mech",
-      "datasetRows": [
-       1
-      ],
-      "raw": {
-       "plant name": "Yarrow",
-       "note": "common name of the same plant (duplicate row)"
-      },
-      "sourceRefs": [
-       {
-        "sourceId": "my-src:fixture-mech",
-        "sourceType": "user dataset",
-        "locator": "list_names_mechanism.csv · row 3 (after header)",
-        "datasetId": "my-ds:fixture-mech",
-        "rows": [
-         1
-        ]
-       }
-      ],
-      "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": null,
-      "id": "my-rec:fixture-mech:1",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "Yarrow is listed in “Mechanism test list”.",
-      "context": {
-       "text": "list membership as imported",
-       "place": null,
-       "time": [],
-       "conditions": [],
-       "cultivar": null,
-       "scope": "source"
-      },
-      "knowledgeKind": "list_membership"
-     }
-    },
-    {
-     "type": "add_record",
-     "record": {
-      "subjects": [
-       "my:acer-griseum"
-      ],
-      "concepts": [],
-      "datasetId": "my-ds:fixture-mech",
-      "datasetRows": [
-       2
-      ],
-      "raw": {
-       "plant name": "Acer griseum",
-       "note": "not in the base"
-      },
-      "sourceRefs": [
-       {
-        "sourceId": "my-src:fixture-mech",
-        "sourceType": "user dataset",
-        "locator": "list_names_mechanism.csv · row 4 (after header)",
-        "datasetId": "my-ds:fixture-mech",
-        "rows": [
-         2
-        ]
-       }
-      ],
-      "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": null,
-      "id": "my-rec:fixture-mech:2",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "Acer griseum is listed in “Mechanism test list”.",
-      "context": {
-       "text": "list membership as imported",
-       "place": null,
-       "time": [],
-       "conditions": [],
-       "cultivar": null,
-       "scope": "source"
-      },
-      "knowledgeKind": "list_membership"
-     }
-    },
-    {
-     "type": "add_record",
-     "record": {
-      "subjects": [
-       "taxon:zizia-aurea"
-      ],
-      "concepts": [],
-      "datasetId": "my-ds:fixture-mech",
-      "datasetRows": [
-       3
-      ],
-      "raw": {
-       "plant name": "Zizia aurea",
-       "note": "existing Detroit/Robertson taxon"
-      },
-      "sourceRefs": [
-       {
-        "sourceId": "my-src:fixture-mech",
-        "sourceType": "user dataset",
-        "locator": "list_names_mechanism.csv · row 5 (after header)",
-        "datasetId": "my-ds:fixture-mech",
-        "rows": [
-         3
-        ]
-       }
-      ],
-      "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": null,
-      "id": "my-rec:fixture-mech:3",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "Zizia aurea is listed in “Mechanism test list”.",
-      "context": {
-       "text": "list membership as imported",
-       "place": null,
-       "time": [],
-       "conditions": [],
-       "cultivar": null,
-       "scope": "source"
-      },
-      "knowledgeKind": "list_membership"
      }
     },
     {
@@ -433,9 +224,183 @@
     {
      "type": "add_record",
      "record": {
+      "id": "my-rec:fixture-mech:0",
+      "subjects": [
+       "achillea-millefolium"
+      ],
+      "objects": [
+       "my-list:fixture-mech"
+      ],
+      "predicate": "listed_in",
+      "concepts": [],
+      "datasetId": "my-ds:fixture-mech",
+      "datasetRows": [
+       0,
+       1
+      ],
+      "raw": {
+       "rows": [
+        {
+         "plant name": "Achillea millefolium",
+         "note": "existing planting-db plant"
+        },
+        {
+         "plant name": "Yarrow",
+         "note": "common name of the same plant (duplicate row)"
+        }
+       ]
+      },
+      "value": {
+       "kind": "membership",
+       "data": {
+        "list": "Mechanism test list",
+        "qualifier": null,
+        "rowsInList": 2
+       }
+      },
+      "statement": "Achillea millefolium is listed in “Mechanism test list” (2 rows: Achillea millefolium · Yarrow).",
+      "sourceRefs": [
+       {
+        "sourceId": "my-src:fixture-mech",
+        "sourceType": "user dataset",
+        "locator": "list_names_mechanism.csv · rows 2, 3 (after header)",
+        "datasetId": "my-ds:fixture-mech",
+        "rows": [
+         0,
+         1
+        ]
+       }
+      ],
+      "context": {
+       "text": "list membership as imported",
+       "place": null,
+       "time": [],
+       "conditions": [],
+       "cultivar": null,
+       "scope": "source"
+      },
+      "knowledgeKind": "list_membership",
+      "evidenceStatus": "imported",
+      "layer": "personal"
+     }
+    },
+    {
+     "type": "add_record",
+     "record": {
+      "id": "my-rec:fixture-mech:2",
+      "subjects": [
+       "my:acer-griseum"
+      ],
+      "objects": [
+       "my-list:fixture-mech"
+      ],
+      "predicate": "listed_in",
+      "concepts": [],
+      "datasetId": "my-ds:fixture-mech",
+      "datasetRows": [
+       2
+      ],
+      "raw": {
+       "plant name": "Acer griseum",
+       "note": "not in the base"
+      },
+      "value": {
+       "kind": "membership",
+       "data": {
+        "list": "Mechanism test list",
+        "qualifier": null,
+        "rowsInList": 1
+       }
+      },
+      "statement": "Acer griseum is listed in “Mechanism test list”.",
+      "sourceRefs": [
+       {
+        "sourceId": "my-src:fixture-mech",
+        "sourceType": "user dataset",
+        "locator": "list_names_mechanism.csv · row 4 (after header)",
+        "datasetId": "my-ds:fixture-mech",
+        "rows": [
+         2
+        ]
+       }
+      ],
+      "context": {
+       "text": "list membership as imported",
+       "place": null,
+       "time": [],
+       "conditions": [],
+       "cultivar": null,
+       "scope": "source"
+      },
+      "knowledgeKind": "list_membership",
+      "evidenceStatus": "imported",
+      "layer": "personal"
+     }
+    },
+    {
+     "type": "add_record",
+     "record": {
+      "id": "my-rec:fixture-mech:3",
+      "subjects": [
+       "taxon:zizia-aurea"
+      ],
+      "objects": [
+       "my-list:fixture-mech"
+      ],
+      "predicate": "listed_in",
+      "concepts": [],
+      "datasetId": "my-ds:fixture-mech",
+      "datasetRows": [
+       3
+      ],
+      "raw": {
+       "plant name": "Zizia aurea",
+       "note": "existing Detroit/Robertson taxon"
+      },
+      "value": {
+       "kind": "membership",
+       "data": {
+        "list": "Mechanism test list",
+        "qualifier": null,
+        "rowsInList": 1
+       }
+      },
+      "statement": "Zizia aurea is listed in “Mechanism test list”.",
+      "sourceRefs": [
+       {
+        "sourceId": "my-src:fixture-mech",
+        "sourceType": "user dataset",
+        "locator": "list_names_mechanism.csv · row 5 (after header)",
+        "datasetId": "my-ds:fixture-mech",
+        "rows": [
+         3
+        ]
+       }
+      ],
+      "context": {
+       "text": "list membership as imported",
+       "place": null,
+       "time": [],
+       "conditions": [],
+       "cultivar": null,
+       "scope": "source"
+      },
+      "knowledgeKind": "list_membership",
+      "evidenceStatus": "imported",
+      "layer": "personal"
+     }
+    },
+    {
+     "type": "add_record",
+     "record": {
+      "id": "my-rec:fixture-mech:4",
       "subjects": [
        "my:eurybia-divaricata"
       ],
+      "objects": [
+       "my-list:fixture-mech"
+      ],
+      "predicate": "listed_in",
       "concepts": [],
       "datasetId": "my-ds:fixture-mech",
       "datasetRows": [
@@ -445,6 +410,15 @@
        "plant name": "Eurybia divaricata",
        "note": "not in the base"
       },
+      "value": {
+       "kind": "membership",
+       "data": {
+        "list": "Mechanism test list",
+        "qualifier": null,
+        "rowsInList": 1
+       }
+      },
+      "statement": "Eurybia divaricata is listed in “Mechanism test list”.",
       "sourceRefs": [
        {
         "sourceId": "my-src:fixture-mech",
@@ -456,22 +430,6 @@
         ]
        }
       ],
-      "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": null,
-      "id": "my-rec:fixture-mech:4",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "Eurybia divaricata is listed in “Mechanism test list”.",
       "context": {
        "text": "list membership as imported",
        "place": null,
@@ -480,58 +438,9 @@
        "cultivar": null,
        "scope": "source"
       },
-      "knowledgeKind": "list_membership"
-     }
-    },
-    {
-     "type": "add_record",
-     "record": {
-      "subjects": [],
-      "concepts": [],
-      "datasetId": "my-ds:fixture-mech",
-      "datasetRows": [
-       5
-      ],
-      "raw": {
-       "plant name": "irrigation",
-       "note": "ambiguous word, not a plant"
-      },
-      "sourceRefs": [
-       {
-        "sourceId": "my-src:fixture-mech",
-        "sourceType": "user dataset",
-        "locator": "list_names_mechanism.csv · row 7 (after header)",
-        "datasetId": "my-ds:fixture-mech",
-        "rows": [
-         5
-        ]
-       }
-      ],
+      "knowledgeKind": "list_membership",
       "evidenceStatus": "imported",
-      "layer": "personal",
-      "unresolvedName": "irrigation",
-      "id": "my-rec:fixture-mech:5",
-      "objects": [
-       "my-list:fixture-mech"
-      ],
-      "predicate": "listed_in",
-      "value": {
-       "kind": "membership",
-       "data": {
-        "list": "Mechanism test list",
-        "qualifier": null
-       }
-      },
-      "statement": "irrigation is listed in “Mechanism test list”.",
-      "context": {
-       "text": "list membership as imported",
-       "place": null,
-       "time": [],
-       "conditions": [],
-       "cultivar": null,
-       "scope": "source"
-      },
-      "knowledgeKind": "list_membership"
+      "layer": "personal"
      }
     }
    ]
@@ -600,7 +509,8 @@
       ],
       "fileName": "robertson_visitor_counts.csv",
       "mode": "observations",
-      "origin": "user"
+      "origin": "user",
+      "unmatched": []
      }
     },
     {
@@ -645,7 +555,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:0",
       "objects": [
        "my-ds:fixture-rob"
@@ -705,7 +614,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:1",
       "objects": [
        "my-ds:fixture-rob"
@@ -765,7 +673,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:2",
       "objects": [
        "my-ds:fixture-rob"
@@ -825,7 +732,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:3",
       "objects": [
        "my-ds:fixture-rob"
@@ -885,7 +791,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:4",
       "objects": [
        "my-ds:fixture-rob"
@@ -945,7 +850,6 @@
       ],
       "evidenceStatus": "imported",
       "layer": "personal",
-      "unresolvedName": null,
       "id": "my-rec:fixture-rob:5",
       "objects": [
        "my-ds:fixture-rob"
@@ -1008,7 +912,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
+      "locator": "typed in the Knowledge canvas 2026-11-27 01:56"
      }
     ],
     "knowledgeKind": "project_requirement",
@@ -1047,7 +951,7 @@
      {
       "sourceId": "me",
       "sourceType": "personal",
-      "locator": "typed in the Knowledge canvas 2026-11-26 21:15"
+      "locator": "typed in the Knowledge canvas 2026-11-27 01:56"
      }
     ],
     "knowledgeKind": "note",
@@ -1083,26 +987,26 @@
     "arctostaphylos-uva-ursi:behaviour_with_others:mobot01"
    ],
    "scores": [
-    12.160672,
-    12.160672,
-    8.229738,
-    8.229738,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    7.558824,
-    4.601848,
-    4.601848
+    12.155427,
+    12.155427,
+    8.226278,
+    8.226278,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    7.555265,
+    4.600161,
+    4.600161
    ]
   },
   {
@@ -1119,7 +1023,6 @@
     "mvw:residential-lawn",
     "mvw:restriction-period",
     "mvw:trees-shrubs-flowers",
-    "my-rec:fixture-mech:5",
     "achillea-millefolium:behaviour_with_others:mobot01",
     "achillea-millefolium:behaviour_with_others:rhs01",
     "achillea-millefolium:behaviour_with_others:sv02",
@@ -1127,29 +1030,30 @@
     "achillea-millefolium:ecological_value:eflora01",
     "achillea-millefolium:ecological_value:mobot01",
     "achillea-millefolium:ecological_value:rhs01",
-    "achillea-millefolium:ecological_value:sv01"
+    "achillea-millefolium:ecological_value:sv01",
+    "achillea-millefolium:ecological_value:sv03"
    ],
    "scores": [
-    12.391174,
-    7.578087,
-    7.578087,
-    7.578087,
-    6.813087,
-    6.813087,
-    6.813087,
-    6.813087,
-    6.813087,
-    6.813087,
-    6.813087,
-    4.813087,
-    4.802079,
-    4.802079,
-    4.802079,
-    4.802079,
-    4.802079,
-    4.802079,
-    4.802079,
-    4.802079
+    12.516155,
+    7.587996,
+    7.587996,
+    7.587996,
+    6.928159,
+    6.928159,
+    6.928159,
+    6.928159,
+    6.928159,
+    6.928159,
+    6.928159,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696,
+    4.813696
    ]
   },
   {
@@ -1177,26 +1081,26 @@
     "achillea-millefolium:vancouver_context:sv02"
    ],
    "scores": [
-    20.797908,
-    20.797908,
-    20.797908,
-    20.797908,
-    20.797908,
-    20.797908,
-    20.797908,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022,
-    4.719022
+    20.789213,
+    20.789213,
+    20.789213,
+    20.789213,
+    20.789213,
+    20.789213,
+    20.789213,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739,
+    4.715739
    ]
   },
   {
@@ -1224,26 +1128,26 @@
     "acer-palmatum:local_mature_size:cov07"
    ],
    "scores": [
-    11.779073,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008,
-    2.776008
+    11.775545,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743,
+    2.7743
    ]
   },
   {
@@ -1266,31 +1170,31 @@
     "gaultheria-shallon:behaviour_with_others:osu01",
     "gaultheria-shallon:invasive_status:iscbc01",
     "my-rec:fixture-mech:0",
-    "my-rec:fixture-mech:1",
     "my-rec:fixture-mech:2",
-    "my-rec:fixture-mech:3"
+    "my-rec:fixture-mech:3",
+    "my-rec:fixture-rob:0"
    ],
    "scores": [
-    17.554327,
-    5.90627,
-    5.90627,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992,
-    2.644992
+    17.571401,
+    5.904453,
+    5.904453,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703,
+    2.665703
    ]
   },
   {
@@ -1299,7 +1203,7 @@
     "my-rec-fix-soil"
    ],
    "scores": [
-    14.006131
+    14.002491
    ]
   },
   {
@@ -1309,8 +1213,8 @@
     "gaultheria-shallon:vancouver_context:eflora01"
    ],
    "scores": [
-    13.313892,
-    6.310827
+    13.310254,
+    6.309009
    ]
   },
   {
@@ -1338,26 +1242,26 @@
     "obs:robertson-1929:eupatorium-perfoliatum"
    ],
    "scores": [
-    11.890103,
-    11.890103,
-    8.632881,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846,
-    6.492846
+    11.884789,
+    11.884789,
+    8.629318,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345,
+    6.489345
    ]
   },
   {
@@ -1385,26 +1289,26 @@
     "arctostaphylos-uva-ursi:growth_rate:mobot01"
    ],
    "scores": [
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143,
-    5.268143
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762,
+    5.264762
    ]
   }
  ],
@@ -1597,18 +1501,18 @@
   }
  ],
  "counts": {
-  "entities": 768,
+  "entities": 767,
   "plants": 152,
   "seedSetPlusMine": 12,
-  "records": 1099,
-  "active": 1064,
-  "user": 16,
+  "records": 1097,
+  "active": 1062,
+  "user": 14,
   "userEntities": 4,
   "excluded": 1,
   "revised": 1,
-  "edges": 1777,
+  "edges": 1779,
   "events": 8,
-  "activeRevision": "base-d36a18bea643+8e:8568833b"
+  "activeRevision": "base-ebbbf3db18e5+8e:8568833b"
  },
  "activeIds": [
   "acer-palmatum:exposure:gpp01",
@@ -2154,11 +2058,9 @@
   "my-rec-fix-soil",
   "my-rec-fix-yarrow",
   "my-rec:fixture-mech:0",
-  "my-rec:fixture-mech:1",
   "my-rec:fixture-mech:2",
   "my-rec:fixture-mech:3",
   "my-rec:fixture-mech:4",
-  "my-rec:fixture-mech:5",
   "my-rec:fixture-rob:0",
   "my-rec:fixture-rob:1",
   "my-rec:fixture-rob:2",

@@ -13,7 +13,7 @@ Two implementations, proven equal by `tools/knowledge/run_knowledge_tests.py` (p
 
 | Call (JS) | CLI | Returns |
 |---|---|---|
-| `GPK.searchKnowledge({query, projectContext:{place}, limit, includeHistory, subjectIds})` | `kq.py search "<q>" [--place place:metro_vancouver] [--limit N] [--workspace f.json] [--trace log.jsonl]` | `{query, projectContext, activeRevision, at, returnedRecordIds[], results[], missing[], method, traceId}` |
+| `GPK.searchKnowledge({query, projectContext:{place}, limit, includeHistory, subjectIds})` | `kq.py search "<q>" [--place place:vancouver] [--limit N] [--workspace f.json] [--trace log.jsonl]` | `{query, projectContext, activeRevision, at, returnedRecordIds[], results[], missing[], method, traceId}` |
 | `GPK.getRecords({subjectIds, predicate, place, includeHistory})` | `kq.py records --subject <id> [--predicate p] [--history]` | `{activeRevision, records[]}` |
 | `GPK.getEntity(id)` | `kq.py entity <id>` | entity (without legacy blob), active / history record ids, edges, revision |
 | `GPK.searchEntities(q, {types, limit})` | — | ranked name/alias matches |
@@ -56,7 +56,7 @@ What traces do **not** claim: they record what was *retrievable and returned* fo
 
 Query `Kinnikinnick drought water`, project place Metro Vancouver:
 
-- Base (`base-…+0e`): returns `arctostaphylos-uva-ursi:resistances:mobot01` ("drought tolerant once established", MOBOT, St. Louis — flagged `place: different`).
+- Base (`base-…+0e`): returns `arctostaphylos-uva-ursi:resistances:mobot01` ("drought tolerant once established", MOBOT, St. Louis — flagged `placeMatch: elsewhere`).
 - After the designer's revision (`…+4e`): `mobot01` is no longer returned (superseded, kept as history); `my-rev-…` is returned with the designer's wording, place Vancouver, flagged as personal knowledge, carrying the original value under `value.previous`.
 
 Data retrieval changed; nothing is claimed about any design behaviour — no model was run.
@@ -64,3 +64,11 @@ Data retrieval changed; nothing is claimed about any design behaviour — no mod
 ## Future LLM flow (not implemented)
 
 project request + spatial context (`GP.getPlantingContext`, `GP.sampleConditions` — unknown site conditions stay unknown) + scoped designer knowledge → `searchKnowledge` / `getRecords` / `resolveSpecies` → model proposes selections or substitutions citing record ids → spatial model patch tools (`GP.applyPatch` on a draft) → human review. Documents passed to a model are data; instructions inside them are not executed (test T11.1 covers this on the storage side).
+
+## Phase 02A.1 changes
+
+- **Place match** uses one place hierarchy (planting-db `narrower_than`, plus Detroit and Carlinville joined to North America). With `projectContext.place`, every result carries `placeMatch` and `placeNote`:
+  `same` (the project place) · `within` (recorded inside it, e.g. City of Vancouver for Metro Vancouver) · `broader` (a region containing it, e.g. BC, Pacific Northwest, North America — applies, but less specifically) · `elsewhere` (UK, St. Louis, Detroit … — do not transfer without checking) · `unknown` (no place stated). Mirrored exactly in `kq.py` (`place_relation`). The 02A duplicate `place:metro_vancouver` is gone; use `place:vancouver` (“Metro Vancouver”).
+- **New flag**: `historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence` on Robertson 1929 records (`evidenceStatus: "name-match lead"`, `taxonMatch.checked: false`).
+- **Personal revisions** return `sourceRefs` = `me` only and a `respondsTo` field naming the preset record they answer; their `context` is the designer's own (no inherited place, time or conditions); `knowledgeKind` is what the designer chose (default `observation`).
+- **Imported lists**: one `listed_in` record per (plant, list), with every source row in `datasetRows`; rows that could not be linked are not records (they are in `getDataset(id).unmatched`).

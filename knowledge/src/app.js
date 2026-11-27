@@ -1,242 +1,287 @@
-// Dynamic Knowledge Canvas — app shell. One KB (Base + personal events), three views, one inspector.
+// Knowledge Workspace — app shell. One KB (Preset + personal events), collections on the left, one visualisation in the
+// centre chosen by the data, one inspector on the right that opens only on selection and narrows the canvas.
 import { KB } from './kb.js';
-import { Store, exportWorkspace, importWorkspace } from './store.js';
-import { GraphView } from './graph.js';
-import { MatrixView, TableView } from './views.js';
+import { Store } from './store.js';
+import * as A from './analysis.js';
 import { Inspector } from './inspector.js';
 import { AddDialog } from './add.js';
-import { esc, download, fmtTime, trim } from './ui.js';
+import { MoreDialog } from './access.js';
+import { esc, fmtN, sci, icon, trim, kindLabel } from './ui.js';
+import * as Library from './views/library.js';
+import * as Connections from './views/connections.js';
+import * as Recipes from './views/recipes.js';
+import * as Survey from './views/survey.js';
+import * as Research from './views/research.js';
+import * as Local from './views/local.js';
+import * as Personal from './views/personal.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 
+export const COLLECTIONS = {
+  library: { title: 'Plant Library', views: [['network', 'Network'], ['profiles', 'Profiles'], ['compare', 'Compare'], ['seasons', 'Seasons']], def: 'network', mod: Library },
+  survey: { title: 'Designer survey', views: [['responses', 'Responses']], def: 'responses', mod: Survey },
+  research: { title: 'Research', views: [['visitors', 'Flower visitors'], ['databases', 'Curated databases'], ['literature', 'Design literature']], def: 'visitors', mod: Research },
+  recipes: { title: 'Planting recipes', views: [['composition', 'Composition'], ['compare', 'Compare'], ['seasons', 'Seasons']], def: 'composition', mod: Recipes },
+  local: { title: 'Local data', views: [['context', 'Metro Vancouver']], def: 'context', mod: Local },
+  personal: { title: 'Personal knowledge', views: [['changes', 'Changes']], def: 'changes', mod: Personal },
+};
+const DEFAULT_FOCUS = { library: 'achillea-millefolium', survey: 'src:survey', research: 'ds:robertson-1929', local: 'place:vancouver', personal: 'me' };
+
 class App {
   async init() {
     const [seed, sm] = await Promise.all([fetch('data/seed.json').then(r => r.json()), fetch('data/species_map.json').then(r => r.json())]);
+    this.seed = seed;
     this.kb = new KB(seed, sm);
-    this.kbBase = new KB(seed, sm);                  // the read-only Base, for the "Base" layer and diffs
-    this.store = await new Store(/^gp-knowledge-test[\w-]*$/.test(params.get('db') || '') ? params.get('db') : undefined).init();
+    this.kbBase = new KB(seed, sm);                     // the read-only Preset
+    const db = params.get('db') || '';
+    this.store = await new Store(/^gp-knowledge-test[\w-]*$/.test(db) ? db : undefined).init();
     if (params.get('fresh') === '1' && this.store.name !== 'gp-knowledge') await this.store.clearAll();   // only test databases can be wiped from a URL
     this.kb.setEvents(await this.store.loadEvents());
     this.kb.traces = await this.store.loadTraces();
     this.kb.onChange(info => { if (info.type === 'trace') this.store.saveTrace(info.trace); });
-    Object.assign(this, { view: params.get('view') || 'graph', layer: params.get('layer') || 'all', focus: params.get('focus') || null, sel: null, lens: params.get('lens') || 'water',
-      rows: params.get('rows') || 'base', q: params.get('q') || '', expanded: new Set(), fresh: { nodes: new Set(), edges: new Set() }, dataset: 'ds:robertson-1929' });
+    this.layer = ['preset', 'mine', 'combined'].includes(params.get('layer')) ? params.get('layer') : 'combined';
+    this.col = COLLECTIONS[params.get('col')] ? params.get('col') : 'library';
+    this.view = params.get('view') || COLLECTIONS[this.col].def;
+    this.sub = params.get('sub') || 'system:mix.B-matrix';
+    this.focus = params.get('focus') || null;
+    this.trail = [];
+    this.sel = null;
     if (params.get('sel')) this.sel = { kind: params.get('selkind') || 'entity', id: params.get('sel') };
-    if (params.get('cell')) { const [entity, predicate] = params.get('cell').split('|'); this.sel = { kind: 'cell', entity, predicate }; }
-    this.graph = new GraphView($('#graph'), this);
-    this.matrix = new MatrixView($('#matrix'), this);
-    this.table = new TableView($('#table'), this);
-    this.inspector = new Inspector($('#inspector'), this);
-    this.add = new AddDialog($('#add'), this);
+    this.lib = { coverage: new Set(['full']), origin: new Set(), status: new Set(), contrib: new Set(), themes: ['water', 'tolerance', 'ecology', 'light'], expandCommon: false, withMine: true };
+    if (params.get('scope') === 'all') this.lib.coverage = new Set();
+    this.fresh = { ids: new Set(), at: 0 };
+    this.inspector = new Inspector($('#insp'), this);
+    this.add = new AddDialog($('#addDlg'), this);
+    this.more = new MoreDialog($('#moreDlg'), this);
     this.bindChrome();
-    this.setView(this.view, true);
-    this.inspector.render();
-    this.renderCounts();
+    this.render();
     $('#loading').remove();
     window.GPK = this.publicApi();
     window.GPKApp = this;
     document.documentElement.dataset.ready = '1';
   }
 
-  kbView() { return this.layer === 'base' ? this.kbBase : this.kb; }
+  /** KB for the current layer: Preset reads the untouched base; My knowledge and Combined read the effective state. */
+  kbv() { return this.layer === 'preset' ? this.kbBase : this.kb; }
+  get mineMode() { return this.layer === 'mine'; }
 
   publicApi() {
     const kb = this.kb;
-    const api = {
+    return Object.freeze({
       getEntity: id => kb.getEntity(id), searchEntities: (q, o) => kb.searchEntities(q, o), getRecords: o => kb.getRecords(o), searchKnowledge: o => kb.searchKnowledge(o),
       getDataset: id => kb.getDataset(id), getEvidence: ids => kb.getEvidence(ids), getNeighborhood: o => kb.getNeighborhood(o), resolveSpecies: o => kb.resolveSpecies(o),
       get activeRevision() { return kb.activeRevision; }, get baseVersion() { return kb.baseVersion; }, traces: () => kb.traces.slice(), counts: () => kb.counts(), diff: () => kb.diff(),
-      about: 'Read-only query interface over the effective knowledge (Base + this browser\'s personal layer). Returns record ids, values, sources, context, status and gaps. No LLM is connected.',
-    };
-    return Object.freeze(api);
+      about: 'Read-only query interface over the knowledge in effect (Preset + this browser\'s personal layer). Returns record ids, values, sources, context, status and gaps. No LLM is connected.',
+    });
   }
 
+  // ---------- chrome ----------
   bindChrome() {
-    document.querySelectorAll('#views button').forEach(b => b.onclick = () => this.setView(b.dataset.v));
-    document.querySelectorAll('#layers button').forEach(b => b.onclick = () => { this.layer = b.dataset.l; this.syncLayer(); this.refresh(); });
-    this.syncLayer();
-    $('#btnAdd').onclick = () => this.openAdd('plant');
-    $('#counts').onclick = () => this.openChanges();
-    $('#btnRetrieval').onclick = () => this.openRetrieval();
-    const q = $('#q'); const sug = $('#suggest'); let on = -1; q.value = this.q;
-    const pick = id => { sug.hidden = true; this.setFocus(id); this.select({ kind: 'entity', id }); };
+    document.querySelectorAll('#layers button').forEach(b => b.onclick = () => this.setLayer(b.dataset.l));
+    $('#btnAdd').onclick = () => this.openAdd();
+    $('#btnMore').onclick = () => this.more.open();
+    const q = $('#q'); const sug = $('#suggest'); let on = -1;
+    const pick = (id, kind = 'entity') => { sug.hidden = true; q.value = ''; this.goTo(id, kind); };
     q.oninput = () => {
-      const r = this.kb.searchEntities(q.value, { limit: 9 }); on = -1;
-      const recHits = q.value.trim().length > 2 ? this.kb.searchKnowledge({ query: q.value, limit: 1, record: false }).results.length : 0;
-      sug.hidden = !q.value.trim();
-      sug.innerHTML = r.map(x => `<button data-id="${esc(x.id)}">${['plant', 'cultivar'].includes(x.type) ? `<i>${esc(x.name)}</i>` : esc(x.name)}${x.origin === 'user' ? ' <span class="lay user">yours</span>' : ''}<span class="t">${esc(x.type.replace('_', ' '))}${x.status && x.status !== 'established' ? ' · ' + esc(x.status) : ''}</span></button>`).join('')
-        + (recHits ? `<button data-records="1">Search all records for “${esc(q.value)}” <span class="t">table</span></button>` : '') + (!r.length && !recHits ? '<div class="faint" style="padding:6px 8px">No match. Add it with “+ Add knowledge”.</div>' : '');
-      sug.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => pick(b.dataset.id));
-      sug.querySelector('[data-records]')?.addEventListener('click', () => { sug.hidden = true; this.q = q.value; this.table.mode = 'records'; this.table.filter.text = q.value; this.setView('table'); });
+      const kb = this.kb; const v = q.value.trim(); on = -1;
+      if (!v) { sug.hidden = true; return; }
+      const r = kb.searchEntities(v, { limit: 9 });
+      const rec = v.length > 2 ? kb.searchKnowledge({ query: v, limit: 4, record: false }).results : [];
+      sug.innerHTML = r.map(x => { const e = kb.state.entities.get(x.id); return `<button data-id="${esc(x.id)}">${A.isPlant(e) ? sci(x.name) : esc(x.name)}${e?.commonName ? ` <span class="dim">${esc(e.commonName)}</span>` : ''}<span class="t">${esc(kindLabel(e))}${x.origin === 'user' ? ' · ◆ mine' : ''}</span></button>`; }).join('')
+        + rec.map(x => `<button data-rec="${esc(x.recordId)}"><span>${esc(trim(x.statement, 74))}</span><span class="t">record</span></button>`).join('')
+        + (!r.length && !rec.length ? `<div class="dim" style="padding:8px 10px">Nothing matches. <button class="btn small" data-add>Add “${esc(trim(v, 30))}” as knowledge</button></div>` : '');
+      sug.hidden = false;
+      sug.querySelectorAll('[data-id]').forEach(b => b.onclick = () => pick(b.dataset.id));
+      sug.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => pick(b.dataset.rec, 'record'));
+      sug.querySelector('[data-add]')?.addEventListener('click', () => { sug.hidden = true; this.openAdd({ text: v }); });
     };
     q.onkeydown = e => {
       const bs = [...sug.querySelectorAll('button')];
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); on = Math.max(0, Math.min(bs.length - 1, on + (e.key === 'ArrowDown' ? 1 : -1))); bs.forEach((b, i) => b.classList.toggle('on', i === on)); }
-      if (e.key === 'Enter') { (bs[on] || bs[0])?.click(); }
-      if (e.key === 'Escape') sug.hidden = true;
+      if (e.key === 'Enter') (bs[on] || bs[0])?.click();
+      if (e.key === 'Escape') { sug.hidden = true; q.blur(); }
     };
     document.addEventListener('click', e => { if (!e.target.closest('.search')) sug.hidden = true; });
     document.addEventListener('keydown', e => {
       if (e.key === '/' && !e.target.closest('input,textarea,select')) { e.preventDefault(); q.focus(); }
-      if (e.key === 'Escape' && !$('#add').open) { if (!$('#changes').hidden) $('#changes').hidden = true; else if (!$('#retrieval').hidden) $('#retrieval').hidden = true; else this.select(null); }
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !e.target.closest('input,textarea')) this.select(null);
     });
+    new ResizeObserver(() => { clearTimeout(this._rz); this._rz = setTimeout(() => this.renderBody(), 80); }).observe($('#cbody'));
   }
 
-  syncLayer() { document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === this.layer))); }
-
-  setView(v, initial = false) {
-    this.view = v;
-    document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
-    document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === v));
-    this[v].render();
-    if (!initial) this.syncUrl();
+  setLayer(l) {
+    if (l === this.layer) return;
+    this.layer = l; this.render(); this.syncUrl();
   }
 
-  setFocus(id) { this.focus = id; if (this.view === 'graph') this.graph.render(); this.syncUrl(); }
+  /** Open a collection (and optionally a view / sub-selection). Selection is kept only if the new view still shows it. */
+  open(col, view = null, sub = null) {
+    const changed = col !== this.col;
+    this.col = col; this.view = view || (changed ? COLLECTIONS[col].def : this.view);
+    if (sub) this.sub = sub;
+    if (this.view !== 'connections') { this.trail = []; }
+    if (changed && this.sel && !this.contains(this.sel)) this.sel = null;
+    this.render(); this.syncUrl();
+  }
+  setView(v) { this.view = v; if (v === 'connections' && !this.focus) this.focus = this.defaultFocus(); this.render(); this.syncUrl(); }
 
+  defaultFocus() {
+    if (this.sel?.kind === 'entity') return this.sel.id;
+    if (this.col === 'recipes') return this.sub;
+    return DEFAULT_FOCUS[this.col] || 'achillea-millefolium';
+  }
+  /** Centre the Connections view on any object (plant, dataset, recipe, place, source, my knowledge). */
+  explore(id) {
+    if (this.view === 'connections' && this.focus && this.focus !== id) this.trail.push(this.focus);
+    this.focus = id; this.view = 'connections';
+    const kb = this.kbv(); const ent = kb.state.entities.get(id);
+    if (ent || id.startsWith('src:') || id === 'me') this.sel = id === 'me' ? { kind: 'me', id } : id.startsWith('src:') ? { kind: 'source', id } : { kind: 'entity', id };
+    this.render(); this.syncUrl();
+  }
+
+  contains(sel) { const m = COLLECTIONS[this.col].mod; return this.view === 'connections' ? true : (m.contains ? m.contains(this, sel) : false); }
+
+  /** Shared selection: the canvas highlights it, the inspector shows it. */
   select(sel) {
     this.sel = sel;
-    this.inspector.render();
-    if (this.view === 'graph') this.graph.render(); else if (this.view === 'matrix') this.matrix.markSel(); else this.table.render();
-    this.syncUrl();
+    this.renderInspector(); this.markSelection(); this.syncUrl();
+  }
+  /** Jump to an object from search or a link: choose a collection that shows it, select it. */
+  goTo(id, kind = 'entity') {
+    const kb = this.kb;
+    if (kind === 'record') { this.sel = { kind: 'record', id }; this.renderInspector(); this.markSelection(); this.syncUrl(); return; }
+    const e = kb.state.entities.get(id);
+    this.sel = { kind: 'entity', id };
+    if (A.isPlant(e)) { if (this.col !== 'library') { this.col = 'library'; this.view = 'profiles'; } this.ensureInScope(id); }
+    else if (e?.type === 'planting_system') { this.col = 'recipes'; this.sub = id; this.view = 'composition'; }
+    else if (e?.id === 'ds:robertson-1929') { this.col = 'research'; this.view = 'visitors'; }
+    else { this.focus = id; this.col = this.col || 'library'; this.view = 'connections'; }
+    this.render(); this.syncUrl();
+  }
+  /** Make sure a plant is visible in the Plant Library scope (filters widen rather than hide the object asked for). */
+  ensureInScope(id) {
+    const f = A.plantFacts(this.kbv(), id); if (!f) return;
+    const vis = A.filterPlants([f], this.lib).length || (this.lib.withMine && this.layer !== 'preset' && (f.contrib.has('added') || f.contrib.has('annotated')));
+    if (!vis) { this.lib.coverage = new Set(); this.lib.origin = new Set(); this.lib.status = new Set(); this.lib.contrib = new Set(); }
+    if (this.view === 'network' && f.coverage.level !== 'full' && !f.contrib.has('added')) this.view = 'profiles';
   }
 
-  refresh() { this[this.view].render(); this.inspector.render(); this.renderCounts(); }
+  // ---------- rendering ----------
+  render() {
+    document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === this.layer)));
+    const d = this.kb.diff(); const n = d.addedEntities.length + d.addedRecords.length + d.revised.length + d.excluded.length;
+    $('#mineN').textContent = n ? String(n) : '';
+    this.renderRail(); this.renderHead(); this.renderBody(); this.renderInspector();
+  }
+
+  renderRail() {
+    const kb = this.kbv(); const S = kb.state;
+    const plants = A.allPlants(kb); const t = A.plantTally(plants);
+    const sv = A.survey(kb); const rc = A.recipes(kb); const rob = A.robertson(kb);
+    const d = this.kb.diff(); const mineN = d.addedEntities.length + d.addedRecords.length + d.revised.length + d.excluded.length;
+    const local = A.localData(kb);
+    const item = (k, nm, num, ds, extra = '') => `<button class="col ${k === 'personal' ? 'personal' : ''}" data-col="${k}" aria-current="${this.col === k}"><span class="nm">${nm}<span class="num">${num}</span></span><span class="ds">${ds}</span></button>${extra}`;
+    const subs = this.col === 'recipes' ? `<div class="subs">${rc.map(r => `<button class="sub" data-sub="${esc(r.id)}" aria-current="${this.sub === r.id}"><span>${esc(r.name)}</span><span class="num">${r.members || '—'}</span></button>`).join('')}</div>` : '';
+    $('#rail').innerHTML = `<h2>Collections</h2>
+      ${item('library', 'Plant Library', fmtN(t.total), `${fmtN(t.species)} species · ${fmtN(t.cultivars)} cultivars${t.placeholders ? ` · ${t.placeholders} placeholders` : ''} · ${t.candidates} unconfirmed survey names`)}
+      ${item('survey', 'Designer survey', sv.respondents, `${sv.statements} statements on ${sv.plants.length} plants · anonymous`)}
+      ${item('research', 'Research', '', `Robertson 1929 flower visitors (${rob.length} plants, name match) · ${A.sourceMatrix(kb, plants.filter(p => p.origins.has('library')).map(p => p.id)).length} curated databases · design literature`)}
+      ${item('recipes', 'Planting recipes', rc.length, 'Oudolf Garden Detroit, plan legends 2019–20', subs)}
+      ${item('local', 'Local data', '', `Metro Vancouver · ${local.records.length} records · water rules, street trees, iNaturalist, E-Flora BC`)}
+      ${item('personal', 'Personal knowledge', mineN || '', mineN ? `${d.addedEntities.length} added · ${d.addedRecords.length} notes & rows · ${d.revised.length} revised · ${d.excluded.length} left out` : 'Nothing yet — what you add, revise or leave out is kept here, apart from the Preset')}
+      <div class="foot">Preset: planting-db ${esc(this.seed.meta.plantingDb.sha.slice(0, 7))}, Detroit plan legends, Robertson 1929, Metro Vancouver water rules. Your knowledge stays in this browser. <button id="railAbout">Sources &amp; access</button></div>`;
+    $('#rail').querySelectorAll('[data-col]').forEach(b => b.onclick = () => this.open(b.dataset.col));
+    $('#rail').querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { this.sub = b.dataset.sub; if (this.view === 'connections') this.focus = b.dataset.sub; this.sel = null; this.render(); this.syncUrl(); });
+    $('#railAbout').onclick = () => this.more.open('about');
+  }
+
+  renderHead() {
+    const C = COLLECTIONS[this.col]; const m = C.mod;
+    const h = m.head ? m.head(this) : { title: C.title, lede: '', scope: '' };
+    const tabs = C.views.map(([k, l]) => `<button data-v="${k}" aria-pressed="${this.view === k}">${l}</button>`).join('');
+    $('#chead').innerHTML = `<div class="row1"><div><h1>${h.title}</h1>${h.lede ? `<p class="lede">${h.lede}</p>` : ''}</div>${h.scope ? `<div class="scope">${h.scope}</div>` : ''}</div>
+      <div class="views" role="group" aria-label="Views">${tabs}<span class="sep"></span><button data-v="connections" aria-pressed="${this.view === 'connections'}" title="Explore what this collection connects to, across all collections">${icon('graph', 14)} Connections</button></div>`;
+    $('#chead').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (b.dataset.v === 'connections') { this.focus = this.focus && this.view === 'connections' ? this.focus : this.defaultFocus(); this.trail = []; } this.setView(b.dataset.v); });
+  }
+
+  renderBody() {
+    const host = $('#cbody'); const C = COLLECTIONS[this.col];
+    host.className = 'cbody';
+    try {
+      if (this.view === 'connections') Connections.render(host, this);
+      else C.mod.render(host, this);
+    } catch (e) { console.error(e); host.innerHTML = `<div class="empty">Could not draw this view: ${esc(e.message)}</div>`; }
+    this.markSelection();
+  }
+
+  renderInspector() {
+    const on = !!this.sel;
+    $('#work').classList.toggle('with-insp', on);
+    this.inspector.render();
+  }
+  markSelection() {
+    const host = $('#cbody'); const s = this.sel;
+    host.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
+    if (!s) return;
+    const key = s.kind === 'entity' || s.kind === 'source' || s.kind === 'me' ? s.id : s.kind === 'record' ? 'r:' + s.id : s.key || null;
+    if (key) host.querySelectorAll(`[data-key="${CSS.escape(key)}"]`).forEach(x => x.classList.add('sel'));
+    const m = COLLECTIONS[this.col].mod;
+    if (this.view === 'connections') Connections.mark?.(this); else m.mark?.(this);
+  }
 
   syncUrl() {
     const p = new URLSearchParams();
-    if (this.view !== 'graph') p.set('view', this.view);
-    if (this.focus) p.set('focus', this.focus);
-    if (this.layer !== 'all') p.set('layer', this.layer);
-    if (this.view === 'matrix') { p.set('lens', this.lens); if (this.rows !== 'base') p.set('rows', this.rows); }
-    if (this.sel?.kind === 'entity' || this.sel?.kind === 'record') { p.set('sel', this.sel.id); if (this.sel.kind !== 'entity') p.set('selkind', this.sel.kind); }
-    if (this.sel?.kind === 'cell') p.set('cell', this.sel.entity + '|' + this.sel.predicate);
+    for (const k of ['db']) if (params.get(k)) p.set(k, params.get(k));
+    if (this.col !== 'library') p.set('col', this.col);
+    if (this.view !== COLLECTIONS[this.col].def) p.set('view', this.view);
+    if (this.layer !== 'combined') p.set('layer', this.layer);
+    if (this.col === 'recipes') p.set('sub', this.sub);
+    if (this.view === 'connections' && this.focus) p.set('focus', this.focus);
+    if (this.sel && ['entity', 'record', 'source'].includes(this.sel.kind)) { p.set('sel', this.sel.id); if (this.sel.kind !== 'entity') p.set('selkind', this.sel.kind); }
     history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
   }
 
-  /** Validate, persist and apply one event; highlight what changed. Returns the stored event or null. */
-  commit(ev, msg) {
-    const before = { nodes: new Set(this.kb.state.entities.keys()), edges: new Set(this.kb.state.edges.keys()) };
+  // ---------- writing knowledge ----------
+  /** Validate, persist and apply one event; every view, the inspector and retrieval read the new state. */
+  commit(ev, msg = 'Saved') {
+    const kb = this.kb;
+    const before = { active: kb.counts().active, ents: new Set(kb.state.entities.keys()), edges: new Set(kb.state.edges.keys()), plants: A.plantTally(A.allPlants(kb)) };
     let e;
-    try { e = this.kb.apply(ev); } catch (err) { this.toast('Not saved: ' + err.message); return null; }
-    this.store.appendEvent(e).catch(err => this.toast('Saved for this session only — browser storage failed: ' + err));
-    const S = this.kb.state;
-    this.fresh = { nodes: new Set([...S.entities.keys()].filter(k => !before.nodes.has(k))), edges: new Set([...S.edges.keys()].filter(k => !before.edges.has(k))) };
-    for (const k of S.edges.keys()) if (!before.edges.has(k)) { const ed = S.edges.get(k); this.fresh.nodes.add(ed.from); this.fresh.nodes.add(ed.to); }
-    const lost = [...before.edges].filter(k => !S.edges.has(k)).length;
-    if (this.layer === 'base') { this.layer = 'all'; this.syncLayer(); }
-    this.refresh();
-    const addedEnt = [...S.entities.keys()].filter(k => !before.nodes.has(k)).length;
-    const delta = `${addedEnt ? '+' + addedEnt + (addedEnt === 1 ? ' entity · ' : ' entities · ') : ''}+${this.fresh.edges.size} / −${lost} graph links`;
-    this.toast(`${msg || 'Saved'} · ${delta}`, e.type === 'undo' ? null : () => this.commit({ type: 'undo', target: e.id }, 'Undone'));
-    setTimeout(() => { this.fresh = { nodes: new Set(), edges: new Set() }; }, 4000);
-    if (!$('#changes').hidden) this.openChanges();
+    try { e = kb.apply(ev); } catch (err) { this.toast('Not saved: ' + err.message); return null; }
+    this.store.appendEvent(e).catch(err => this.toast('Kept for this session only — browser storage failed: ' + err));
+    const after = { active: kb.counts().active, plants: A.plantTally(A.allPlants(kb)) };
+    const added = [...kb.state.entities.keys()].filter(k => !before.ents.has(k));
+    const newEdges = [...kb.state.edges.keys()].filter(k => !before.edges.has(k)).length; const lost = [...before.edges].filter(k => !kb.state.edges.has(k)).length;
+    this.fresh = { ids: new Set([...added, ...touched(ev)]), at: Date.now() };
+    if (this.layer === 'preset') this.layer = 'combined';
+    this.lastChange = { event: e, delta: { records: after.active - before.active, plants: after.plants.species + after.plants.cultivars - before.plants.species - before.plants.cultivars, links: newEdges - lost } };
+    this.render();
+    const parts = [];
+    if (this.lastChange.delta.plants) parts.push(`${this.lastChange.delta.plants > 0 ? '+' : ''}${this.lastChange.delta.plants} plant`);
+    parts.push(`${after.active - before.active >= 0 ? '+' : ''}${after.active - before.active} records in effect`);
+    if (newEdges || lost) parts.push(`+${newEdges} / −${lost} links`);
+    this.toast(`${msg} · ${parts.join(' · ')}`, e.type === 'undo' ? null : () => this.commit({ type: 'undo', target: e.id }, 'Undone'));
+    setTimeout(() => { this.fresh = { ids: new Set(), at: 0 }; }, 6000);
     return e;
   }
 
-  renderCounts() {
-    const c = this.kb.counts(); const d = this.kb.diff();
-    const mine = d.addedEntities.length + d.addedRecords.length + d.revised.length + d.excluded.length;
-    $('#counts').innerHTML = `<span><b>${c.active.toLocaleString()}</b> records in effect · <b>${c.plants}</b> plants</span><span class="mine ${mine ? '' : 'zero'}" title="added entities / added records / revisions / exclusions">${mine ? `mine +${d.addedEntities.length + d.addedRecords.length} ~${d.revised.length} −${d.excluded.length}` : 'base only'}</span>`;
-  }
-
   toast(msg, undo = null) {
-    const t = $('#toast'); t.innerHTML = esc(msg) + (undo ? ' <button>Undo</button>' : ''); t.hidden = false;
-    if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); };
-    clearTimeout(this._tt); this._tt = setTimeout(() => { t.hidden = true; }, undo ? 7000 : 3500);
+    const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button data-u>Undo</button>' : '') + (this.col !== 'personal' && undo ? '<button data-p>See changes</button>' : ''); t.hidden = false;
+    t.querySelector('[data-u]')?.addEventListener('click', () => { t.hidden = true; undo(); });
+    t.querySelector('[data-p]')?.addEventListener('click', () => { t.hidden = true; this.open('personal'); });
+    clearTimeout(this._tt); this._tt = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 4000);
   }
 
-  openAdd(tab, ctx) { this.add.open(tab, ctx); }
-
-  showInTable(entityId) { this.table.mode = 'records'; this.table.filter.text = ''; this.table.filter.pred = ''; this.table.filter.text = this.kb.label(entityId); this.setView('table'); }
-  showDataset(id) { this.table.mode = 'datasets'; this.dataset = id; this.setView('table'); }
-
-  // ---------- changes drawer: diff vs Base, event log, undo/redo, export/import ----------
-  openChanges() {
-    const dr = $('#changes'); const kb = this.kb; const d = kb.diff(); const cb = this.kbBase.counts(); const c = kb.counts();
-    const { undone } = kb.liveEvents();
-    const evs = kb.events.slice().reverse();
-    dr.innerHTML = `<div class="ihead"><span class="kind">Base + my knowledge</span><button class="x" aria-label="Close">×</button><h3>What your knowledge changed</h3></div><div class="ibody">
-      <div class="diffnums"><div><b>${d.addedEntities.length}</b><span>entities added</span></div><div><b>${d.addedRecords.length}</b><span>records added</span></div><div><b>${d.revised.length}</b><span>records revised</span></div><div><b>${d.excluded.length}</b><span>excluded</span></div></div>
-      <table class="tbl" style="margin-bottom:10px"><thead><tr><th></th><th>Base</th><th>In effect now</th></tr></thead><tbody>
-        <tr><td>Records in effect</td><td>${cb.active}</td><td>${c.active}</td></tr><tr><td>Entities</td><td>${cb.entities}</td><td>${c.entities}</td></tr>
-        <tr><td>Plants (excl. survey candidates)</td><td>${cb.plants}</td><td>${c.plants}</td></tr><tr><td>Ten seed plants + mine</td><td>${cb.seedSetPlusMine}</td><td>${c.seedSetPlusMine}</td></tr>
-        <tr><td>Graph links</td><td>${cb.edges}</td><td>${c.edges}</td></tr>${d.relationsLost.length ? `<tr><td>Rule-derived links without support</td><td>0</td><td>${d.relationsLost.length}</td></tr>` : ''}</tbody></table>
-      <div class="faint mono" style="font-size:10.5px">base ${esc(kb.baseVersion)} · planting-db ${esc(kb.seed.meta.plantingDb.sha.slice(0, 7))} · revision ${esc(kb.activeRevision)}</div>
-      <div class="iactions" style="margin:12px 0"><button class="btn small" id="chExport">Export my knowledge</button><label class="btn small" style="display:inline-block">Import…<input type="file" id="chImport" accept=".json" hidden></label>
-        <button class="btn small warn" id="chReset" ${kb.events.length ? '' : 'disabled'}>Clear my layer…</button></div>
-      <h4>${evs.length} changes, newest first</h4>
-      ${evs.length ? evs.map(e => `<div class="chg ${undone.has(e.id) ? 'undone' : ''}"><div>${esc(e.label || describe(kb, e))}<div class="when">${esc(fmtTime(e.at))} · ${esc(e.type)}${undone.has(e.id) ? ' · undone' : ''}</div></div>
-        <div>${e.type !== 'undo' ? (undone.has(e.id) ? `<button class="btn small" data-redo="${esc(e.id)}">Redo</button>` : `<button class="btn small" data-undo="${esc(e.id)}">Undo</button>`) : ''}</div></div>`).join('') : '<p class="muted">Nothing yet. The Base is exactly the migrated snapshot.</p>'}
-      </div>`;
-    dr.hidden = false;
-    dr.querySelector('.x').onclick = () => { dr.hidden = true; };
-    dr.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => this.commit({ type: 'undo', target: b.dataset.undo }, 'Undone'));
-    dr.querySelectorAll('[data-redo]').forEach(b => b.onclick = () => { const u = kb.events.filter(x => x.type === 'undo' && x.target === b.dataset.redo && !kb.liveEvents().undone.has(x.id)).pop(); if (u) this.commit({ type: 'undo', target: u.id }, 'Redone'); });
-    dr.querySelector('#chExport').onclick = async () => { const ws = await exportWorkspace(kb, this.store); download(`my-planting-knowledge-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(ws, null, 1)); this.toast(`Exported ${ws.events.length} changes`); };
-    dr.querySelector('#chImport').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      try { const r = await importWorkspace(JSON.parse(await f.text()), kb, this.store, { mode: kb.events.length && !confirm('Replace your current layer with the file? (Cancel = merge)') ? 'merge' : 'replace' });
-        this.refresh(); this.openChanges(); this.toast(`Imported ${r.events} changes${r.baseVersionMatches ? '' : ' (made on base ' + r.importedBase + ')'}`); }
-      catch (err) { this.toast('Import failed: ' + err.message); }
-    };
-    dr.querySelector('#chReset').onclick = async () => { if (!confirm('Remove all your changes from this browser? Export first if you want to keep them.')) return; await this.store.clearAll(); kb.setEvents([]); kb.traces = []; this.refresh(); this.openChanges(); };
-  }
-
-  // ---------- retrieval drawer: the query an LLM tool would run, with its trace and a before/after diff ----------
-  openRetrieval(prefill) {
-    const dr = $('#retrieval'); const kb = this.kb;
-    const places = [...kb.state.entities.values()].filter(e => e.facet === 'place');
-    const last = this._rq || { query: prefill || 'Achillea millefolium water irrigation', place: 'place:metro_vancouver' };
-    dr.innerHTML = `<div class="ihead"><span class="kind">LLM access · data retrieval only</span><button class="x" aria-label="Close">×</button><h3>Retrieval</h3></div><div class="ibody">
-      <p class="muted" style="margin-top:0">Runs <span class="mono">searchKnowledge()</span> on the knowledge in effect — the same call a future LLM tool would make. It returns records with ids, values, sources and context; it does not write an answer, and no model is connected.</p>
-      <div class="form"><label>Query<input id="rqQ" value="${esc(last.query)}"></label>
-        <label>Project place (results from elsewhere are flagged, not hidden)<select id="rqP"><option value="">none</option>${places.map(p => `<option value="${esc(p.id)}" ${p.id === last.place ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-        <div class="iactions"><button class="btn primary" id="rqGo">Run query</button><select class="sel" id="rqCmp"><option value="">compare with…</option>${kb.traces.slice().reverse().map(t => `<option value="${esc(t.id)}">${esc(fmtTime(t.at))} · “${esc(trim(t.query, 28))}” · ${t.returnedRecordIds.length} ids</option>`).join('')}</select></div></div>
-      <div id="rqOut"></div></div>`;
-    dr.hidden = false;
-    dr.querySelector('.x').onclick = () => { dr.hidden = true; };
-    const run = () => {
-      this._rq = { query: dr.querySelector('#rqQ').value, place: dr.querySelector('#rqP').value };
-      const out = kb.searchKnowledge({ query: this._rq.query, projectContext: this._rq.place ? { place: this._rq.place } : null, limit: 15 });
-      const tr = kb.traces.find(t => t.id === out.traceId); if (tr) { tr.snapshot = out.results.map(r => ({ id: r.recordId, v: r.valueText, s: r.statement })); this.store.saveTrace(tr); }
-      this.renderRetrieval(out);
-    };
-    dr.querySelector('#rqGo').onclick = run;
-    dr.querySelector('#rqQ').onkeydown = e => { if (e.key === 'Enter') run(); };
-    dr.querySelector('#rqCmp').onchange = () => this._last && this.renderRetrieval(this._last);
-  }
-
-  renderRetrieval(out) {
-    this._last = out; const dr = $('#retrieval'); const kb = this.kb;
-    const cmpId = dr.querySelector('#rqCmp').value; const cmp = kb.traces.find(t => t.id === cmpId);
-    const prevIds = new Set(cmp?.returnedRecordIds || []); const now = new Set(out.returnedRecordIds);
-    const prevSnap = new Map((cmp?.snapshot || []).map(x => [x.id, x]));
-    let h = `<div class="faint mono" style="font-size:10.5px;margin:10px 0 4px">revision ${esc(out.activeRevision)} · trace ${esc(out.traceId)} · ${out.results.length} records</div>`;
-    if (cmp) {
-      const added = out.returnedRecordIds.filter(id => !prevIds.has(id)); const removed = [...prevIds].filter(id => !now.has(id));
-      const changed = out.results.filter(r => prevSnap.has(r.recordId) && (prevSnap.get(r.recordId).v !== r.valueText || prevSnap.get(r.recordId).s !== r.statement)).map(r => r.recordId);
-      h += `<div class="${added.length || removed.length || changed.length ? 'okbox' : 'warnbox'}">Compared with ${esc(fmtTime(cmp.at))} (revision ${esc(cmp.activeRevision)}): +${added.length} new · −${removed.length} gone · ${changed.length} changed value${cmp.query !== out.query ? '<br>Note: the earlier query text was different.' : ''}</div>`;
-      for (const id of removed) { const r = kb.state.records.get(id); h += `<div class="res removed"><span class="id">${esc(id)}</span><br>${esc(r ? trim(r.statement, 140) : '')} <span class="flag">${r && !r._eff.active ? esc(r._eff.why) : 'no longer returned'}</span></div>`; }
-    }
-    h += out.results.map(r => `<div class="res ${cmp && !prevIds.has(r.recordId) ? 'added' : ''}" data-rec="${esc(r.recordId)}" style="cursor:pointer"><span class="id">${esc(r.recordId)} · score ${r.score}</span><br><b>${esc(r.subjects.map(s => s.name).join(', ') || 'general')}</b> — ${esc(kb.predicates[r.predicate]?.label || r.predicate)}: ${esc(trim(r.valueText, 90))}
-      <div class="muted" style="font-size:12px">${esc(trim(r.statement, 180))}</div><div>${r.sourceRefs.map(s => `<span class="flag" style="background:var(--paper-2);color:var(--ink-2)">${esc(trim(s.sourceName, 40))}</span>`).join('')}${r.placeMatch ? `<span class="flag">place: ${esc(r.placeMatch)}</span>` : ''}${r.flags.map(f => `<span class="flag">${esc(f)}</span>`).join('')}</div></div>`).join('');
-    if (out.missing.length) h += `<h4>Known but empty</h4>` + out.missing.map(m => `<div class="res">${esc(m.name)} — ${esc(m.note)}</div>`).join('');
-    h += `<details class="grp"><summary>Raw JSON returned</summary><pre class="json">${esc(JSON.stringify({ ...out, results: out.results.slice(0, 5) }, null, 1))}${out.results.length > 5 ? '\n… (' + (out.results.length - 5) + ' more results)' : ''}</pre></details>`;
-    const o = dr.querySelector('#rqOut'); o.innerHTML = h;
-    o.querySelectorAll('[data-rec]').forEach(x => x.onclick = () => this.select({ kind: 'record', id: x.dataset.rec }));
+  openAdd(ctx = {}) {
+    if (!ctx.subjects && this.sel?.kind === 'entity' && A.isPlant(this.kb.state.entities.get(this.sel.id))) ctx = { ...ctx, subjects: [this.sel.id] };
+    this.add.open(ctx);
   }
 }
 
-function describe(kb, e) {
-  if (e.type === 'undo') return 'Undo of ' + e.target;
-  if (e.type === 'exclude') return 'Excluded ' + e.target;
-  if (e.type === 'include') return 'Restored ' + e.target;
-  if (e.type === 'add_entity') return 'Added ' + e.entity.name;
-  if (e.type === 'add_record') return 'Added: ' + trim(e.record.statement, 80);
-  if (e.type === 'revise_record') return 'Revised ' + e.target;
-  return e.type;
+function touched(ev) {
+  const out = []; const evs = ev.type === 'batch' ? ev.events : [ev];
+  for (const e of evs) { if (e.entity) out.push(e.entity.id); if (e.record) out.push(...e.record.subjects, e.record.id); if (e.target) out.push(e.target); }
+  return out;
 }
-
 new App().init().catch(err => { const l = document.getElementById('loading'); if (l) l.textContent = 'Could not load the knowledge base: ' + err; console.error(err); });

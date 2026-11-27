@@ -15,6 +15,8 @@
 export const PERSONAL_SOURCE = { id: 'me', name: 'My knowledge (this browser)', type: 'personal', origin: 'user', layer: 'personal',
   licence: 'yours; stays in this browser unless you export it' };
 
+export const PLACE_NOTE = { same: 'same place as the project', within: 'recorded inside the project region', broader: 'recorded for a larger region that contains the project place',
+  elsewhere: 'recorded elsewhere — do not transfer without checking', unknown: 'place not stated' };
 const SINGLE_VALUED = new Set(['water_drainage', 'growth_rate', 'form', 'habit', 'maintenance_level', 'texture', 'invasive_status']);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -152,6 +154,8 @@ export class KB {
     // effective status of every record
     for (const r of S.records.values()) r._eff = this.recordState(r, S);
     for (const rel of S.relations.values()) rel._eff = this.relationState(rel, S);
+    S.placeParent = new Map();
+    for (const rel of S.relations.values()) if (rel.predicate === 'narrower_than' && rel.from.startsWith('place:') && rel.to.startsWith('place:')) S.placeParent.set(rel.from, rel.to);
     this.activeRevision = `${this.baseVersion}+${live.length}e:${hash(this.events.map(e => e.id).join('|'))}`;
     this.project(S);
     this.index(S);
@@ -254,6 +258,17 @@ export class KB {
     S.names = names;
   }
 
+  // ---------- places: one hierarchy (planting-db narrower_than + the 02A.1 additions) ----------
+  placeChain(p, S = this.state) { const out = []; let x = p; while (x && out.length < 12) { out.push(x); x = S.placeParent.get(x); } return out; }
+  /** How a record's place relates to a project place. same · within (narrower, inside the project area) · broader (a region containing it) · elsewhere · unknown */
+  placeRelation(recordPlace, projectPlace, S = this.state) {
+    if (!recordPlace) return 'unknown';
+    if (recordPlace === projectPlace) return 'same';
+    if (this.placeChain(recordPlace, S).includes(projectPlace)) return 'within';
+    if (this.placeChain(projectPlace, S).includes(recordPlace)) return 'broader';
+    return 'elsewhere';
+  }
+
   // ---------- formatting ----------
   label(id) { return this.state.entities.get(id)?.name || id; }
 
@@ -325,8 +340,11 @@ export class KB {
       const iv = recs.map(r => r.value?.data).filter(d => d && typeof d === 'object' && 'max' in d && d.unit === 'm');
       if (iv.length > 1 && Math.max(...iv.map(d => d.min ?? 0)) > Math.min(...iv.map(d => d.max))) state = 'conflict';
     }
-    const user = recs.some(r => r.origin === 'user');
-    return { state, user, records: recs, history: hist, values };
+    const mine = recs.filter(r => r.origin === 'user');
+    const preset = recs.filter(r => r.origin !== 'user');
+    if (!preset.length) state = 'mine';                   // only your knowledge: never summarised as a source state
+    else { const ps = new Set(preset.map(r => r.evidenceStatus)); if (state !== 'conflict') state = ps.has('verified') ? 'verified' : ps.has('documented') ? 'documented' : 'unverified'; }
+    return { state, user: mine.length > 0, mine: mine.map(r => ({ id: r.id, revises: r.revises || null, kind: r.knowledgeKind })), records: recs, history: hist, values };
   }
 
   // ---------- name resolution (Add plant, CSV import, resolveSpecies) ----------
@@ -392,6 +410,7 @@ export class KB {
     if (['selection_reason', 'practitioner_note', 'preference', 'practice'].includes(r.knowledgeKind)) flags.push('experience or preference — use as a lead, not as a measured trait');
     if (r.extraction === 'not_run') flags.push('free text; no extraction was run');
     if (r.evidenceStatus === 'unverified') flags.push('unverified in source database');
+    if (r.taxonMatch && !r.taxonMatch.checked) flags.push('historical plant name matched by spelling only; taxonomy not checked — a research lead, not established evidence');
     if (this.aiChecks[r.id]) o.aiSourceCheck = { ...this.aiChecks[r.id], note: 'an AI read the cited source; this is not human verification' };
     o.flags = flags;
     return o;
@@ -422,7 +441,7 @@ export class KB {
     const place = projectContext?.place || null;
     const results = hits.map(({ r, score }) => {
       const o = this.recordOut(r); o.score = score;
-      if (place) o.placeMatch = !r.context?.place ? 'unknown' : r.context.place === place ? 'same' : 'different — do not transfer without checking';
+      if (place) { o.placeMatch = this.placeRelation(r.context?.place, place); o.placeNote = PLACE_NOTE[o.placeMatch]; }
       return o;
     });
     const missing = [];

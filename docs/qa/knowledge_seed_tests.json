@@ -1,6 +1,6 @@
 {
- "total": 26,
- "ok": 26,
+ "total": 31,
+ "ok": 31,
  "results": [
   {
    "name": "T01.a seed pinned to the planting-db SHA",
@@ -65,7 +65,7 @@
   {
    "name": "T01.m rebuild is byte-identical (no duplicate records on re-run)",
    "ok": true,
-   "detail": "('b0c36181e9c9', 'b0c36181e9c9')"
+   "detail": "('139d6b4bfb42', '139d6b4bfb42')"
   },
   {
    "name": "T06.a Robertson 1929 rows kept unchanged (1998 rows, 38 plants); per-plant record = count of listed visitor taxa with unit; no score field",
@@ -131,6 +131,31 @@
    "name": "T11.c no slide tables or lists in the public seed",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "D10.a one place entity for Metro Vancouver (place:vancouver); the 02A duplicate place:metro_vancouver is gone",
+   "ok": true,
+   "detail": "['place:vancouver']"
+  },
+  {
+   "name": "D10.b Metro Vancouver water rules sit on place:vancouver (records and the applies_in object)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D10.c every place reaches place:global through narrower_than (Detroit and Illinois joined via North America)",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "D11 Robertson 1929 plant matches are spelling-only leads: evidenceStatus 'name-match lead', taxonMatch.checked false, never 'documented'",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D15 Detroit taxa carry only the plan's plant type; no inferred height, spread or colour from the spatial model enters the knowledge base",
+   "ok": true,
+   "detail": ""
   }
  ],
  "seed": {
@@ -150,6 +175,6 @@
   },
   "ontologyVersion": "0.2.0",
   "note": "Base snapshot: read-only. Personal edits live in the browser (IndexedDB) and in exported workspace files.",
-  "baseVersion": "base-d36a18bea643"
+  "baseVersion": "base-ebbbf3db18e5"
  }
 }
